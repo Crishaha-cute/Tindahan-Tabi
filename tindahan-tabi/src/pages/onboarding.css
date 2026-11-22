@@ -1,0 +1,235 @@
+.onboarding {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  min-height: 100vh;
+  min-height: 100svh;
+  width: 100%;
+  overflow-x: hidden;
+  justify-content: center;
+  padding: max(1rem, env(safe-area-inset-top)) 1rem
+    max(1.5rem, env(safe-area-inset-bottom));
+  background:
+    radial-gradient(circle at 50% 30%, rgba(229, 236, 217, 0.44), transparent 24rem),
+    var(--cream);
+  color: var(--forest);
+}
+
+.onboarding::before,
+.onboarding::after {
+  position: absolute;
+  z-index: -1;
+  border: 1px solid rgba(18, 63, 49, 0.06);
+  border-radius: 50%;
+  content: '';
+}
+
+.onboarding::before {
+  top: -6rem;
+  left: -5rem;
+  width: 14rem;
+  height: 14rem;
+}
+
+.onboarding::after {
+  right: -7rem;
+  bottom: -8rem;
+  width: 18rem;
+  height: 18rem;
+}
+
+.onboarding__content {
+  display: grid;
+  width: min(100%, 31rem);
+  min-height: calc(100svh - max(1rem, env(safe-area-inset-top)) - max(1.5rem, env(safe-area-inset-bottom)));
+  grid-template-rows: auto minmax(12.75rem, 1fr) auto auto;
+  align-items: center;
+  margin-inline: auto;
+  opacity: 0;
+  transform: translateX(0.75rem);
+  animation: onboarding-enter 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.onboarding__topbar {
+  display: flex;
+  min-height: 2.5rem;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.onboarding__skip {
+  border-radius: 0.35rem;
+  padding: 0.45rem 0.2rem;
+  color: #1c6648;
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-decoration: none;
+  text-underline-offset: 0.2em;
+}
+
+.onboarding__skip:hover {
+  color: #0c3b2b;
+  text-decoration: underline;
+}
+
+.onboarding__skip:focus-visible {
+  outline: 3px solid rgba(22, 82, 61, 0.32);
+  outline-offset: 3px;
+}
+
+.onboarding__illustration {
+  display: grid;
+  width: 100%;
+  height: clamp(13.5rem, 42vh, 19rem);
+  place-items: center;
+  padding: 0.25rem 0;
+}
+
+.onboarding__illustration svg {
+  display: block;
+  width: min(100%, 26rem);
+  max-height: 100%;
+}
+
+.onboarding__copy {
+  max-width: 31rem;
+  margin-inline: auto;
+  text-align: center;
+}
+
+.onboarding__copy h1 {
+  color: #132e26;
+  font-size: clamp(1.7rem, 7.5vw, 2.25rem);
+  font-weight: 780;
+  letter-spacing: -0.045em;
+  line-height: 1.12;
+  white-space: pre-line;
+}
+
+.onboarding__copy p {
+  margin-top: 0.85rem;
+  color: #60706a;
+  font-size: clamp(0.88rem, 3.7vw, 1rem);
+  line-height: 1.55;
+}
+
+.onboarding__footer {
+  display: grid;
+  gap: 1.6rem;
+  align-self: end;
+  padding-top: clamp(1.6rem, 5vh, 2.5rem);
+}
+
+.onboarding__progress {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  list-style: none;
+}
+
+.onboarding__dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: #cdd1cb;
+  transition: background-color 180ms ease, transform 180ms ease;
+}
+
+.onboarding__dot--active {
+  background: #2d8058;
+  transform: scale(1.12);
+}
+
+.onboarding__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.onboarding__decoration {
+  position: absolute;
+  z-index: -1;
+  top: 16%;
+  right: -3.5rem;
+  width: 6rem;
+  height: 6rem;
+  opacity: 0.13;
+}
+
+.onboarding__decoration::before,
+.onboarding__decoration::after {
+  position: absolute;
+  width: 3rem;
+  height: 4.8rem;
+  border-radius: 100% 0 100% 0;
+  background: var(--sage);
+  content: '';
+}
+
+.onboarding__decoration::before {
+  transform: rotate(26deg);
+}
+
+.onboarding__decoration::after {
+  top: 1rem;
+  left: 2.35rem;
+  transform: rotate(-18deg) scaleX(-1);
+}
+
+@keyframes onboarding-enter {
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@media (max-width: 359px) {
+  .onboarding {
+    padding-right: 1rem;
+    padding-left: 1rem;
+  }
+
+  .onboarding__illustration {
+    height: clamp(12.5rem, 40vh, 15rem);
+  }
+
+  .onboarding__footer {
+    gap: 1.25rem;
+    padding-top: 1.4rem;
+  }
+}
+
+@media (min-width: 700px) {
+  .onboarding {
+    padding: 2rem clamp(2rem, 6vw, 5rem);
+  }
+
+  .onboarding__content {
+    min-height: calc(100svh - 4rem);
+  }
+
+  .onboarding__illustration {
+    height: clamp(17rem, 42vh, 22rem);
+  }
+
+  .onboarding__copy h1 {
+    font-size: 2.35rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .onboarding__content {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+
+  .onboarding__dot {
+    transition: none;
+  }
+}
