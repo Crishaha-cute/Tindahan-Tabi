@@ -559,3 +559,24 @@
     gap: var(--space-3);
   }
 }
+
+@media print {
+  .ledger-sidebar,
+  .ledger-header,
+  .ledger-nav,
+  .tt-chatbot,
+  .report-controls,
+  .data-refresh-indicator {
+    display: none !important;
+  }
+
+  .ledger-shell {
+    padding-left: 0 !important;
+    background: #fff !important;
+  }
+
+  .reports-page {
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+}

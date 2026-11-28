@@ -19,6 +19,7 @@ import AuthToast from './auth-toast'
 import { useAuthUser } from './auth-user-context'
 import Logo from './logo'
 import { LedgerContext, type Notice } from './ledger-context'
+import TindahanChatbot from './tindahan-chatbot'
 import './ledger.css'
 
 const desktopNavigation = [
@@ -151,6 +152,8 @@ export default function LedgerLayout() {
             <span>More</span>
           </button>
         </nav>
+
+        <TindahanChatbot />
       </div>
     </LedgerContext.Provider>
   )

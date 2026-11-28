@@ -13,11 +13,24 @@ use Throwable;
 
 class GoogleAuthController extends Controller
 {
+    private const ALLOWED_NGROK_ORIGINS = [
+        'https://hirudinoid-nonprosperously-gertha.ngrok-free.dev',
+    ];
+
     /**
      * Redirect the user to Google.
      */
-    public function redirect(): RedirectResponse
+    public function redirect(Request $request): RedirectResponse
     {
+        $frontendOrigin = $this->resolveFrontendOrigin($request);
+        $request->session()->put('google_auth_origin', $frontendOrigin);
+
+        if (in_array($frontendOrigin, self::ALLOWED_NGROK_ORIGINS, true)) {
+            return Socialite::driver('google')
+                ->redirectUrl($frontendOrigin.'/auth/google/callback')
+                ->redirect();
+        }
+
         return Socialite::driver('google')->redirect();
     }
 
@@ -26,8 +39,17 @@ class GoogleAuthController extends Controller
      */
     public function callback(Request $request): RedirectResponse
     {
+        $frontendOrigin = (string) $request->session()->pull(
+            'google_auth_origin',
+            rtrim((string) config('app.frontend_url'), '/')
+        );
+
         try {
-            $googleUser = Socialite::driver('google')->user();
+            $provider = Socialite::driver('google');
+            if (in_array($frontendOrigin, self::ALLOWED_NGROK_ORIGINS, true)) {
+                $provider = $provider->redirectUrl($frontendOrigin.'/auth/google/callback');
+            }
+            $googleUser = $provider->user();
 
             $user = User::where('google_id', $googleUser->getId())
                 ->orWhere('email', $googleUser->getEmail())
@@ -40,7 +62,7 @@ class GoogleAuthController extends Controller
                 ]);
             } else {
                 $user = User::create([
-                    'name' => $googleUser->getName(),
+                    'name' => $googleUser->getName() ?: $googleUser->getEmail(),
                     'email' => $googleUser->getEmail(),
                     'google_id' => $googleUser->getId(),
                     'avatar' => $googleUser->getAvatar(),
@@ -53,16 +75,24 @@ class GoogleAuthController extends Controller
             $request->session()->regenerate();
 
             return redirect()->away(
-                rtrim((string) config('app.frontend_url'), '/')
-                .'/dashboard?google_login=success'
+                $frontendOrigin.'/dashboard?google_login=success'
             );
         } catch (Throwable $exception) {
             report($exception);
 
             return redirect()->away(
-                rtrim((string) config('app.frontend_url'), '/')
-                .'/login?google_login=error'
+                $frontendOrigin.'/login?google_login=error'
             );
         }
+    }
+
+    private function resolveFrontendOrigin(Request $request): string
+    {
+        $candidate = rtrim((string) $request->query('frontend', ''), '/');
+        if (in_array($candidate, self::ALLOWED_NGROK_ORIGINS, true)) {
+            return $candidate;
+        }
+
+        return rtrim((string) config('app.frontend_url'), '/');
     }
 }

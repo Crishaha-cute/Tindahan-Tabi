@@ -24,20 +24,15 @@ class ReportsController extends Controller
             'as_of' => ['nullable', 'date_format:Y-m-d'],
         ]);
 
-        $asOf = $data['as_of'] ? Carbon::parse($data['as_of'])->endOfDay() : now('Asia/Manila')->endOfDay();
+        $asOf = ! empty($data['as_of']) ? Carbon::parse($data['as_of'], 'Asia/Manila')->endOfDay() : now('Asia/Manila')->endOfDay();
 
         $aging = $request->user()->customers()
             ->whereNull('archived_at')
             ->with([
                 'transactions' => function ($query) use ($asOf) {
                     $query->where('type', TransactionType::Utang)
-                        ->where('due_date', '<=', $asOf->toDateString())
-                        ->where(function ($q) use ($asOf) {
-                            $q->whereDoesntHave('paymentAllocations')
-                                ->orWhereHas('paymentAllocations', function ($pa) use ($asOf) {
-                                    $pa->whereRaw('amount < (SELECT SUM(amount) FROM transactions WHERE id = utang_id)');
-                                });
-                        });
+                        ->where('created_at', '<=', $asOf->copy()->utc())
+                        ->with('paymentAllocations');
                 },
             ])
             ->get()
@@ -55,13 +50,13 @@ class ReportsController extends Controller
 
                     if ($remaining <= 0) continue;
 
-                    $dueDate = $utang->due_date ? Carbon::parse($utang->due_date) : null;
+                    $dueDate = $utang->due_date ? Carbon::parse($utang->due_date, 'Asia/Manila')->startOfDay() : null;
                     if (!$dueDate) {
                         $current += $remaining;
                         continue;
                     }
 
-                    $daysOverdue = $asOf->diffInDays($dueDate, false);
+                    $daysOverdue = (int) $dueDate->diffInDays($asOf->copy()->startOfDay(), false);
                     if ($daysOverdue <= 0) {
                         $current += $remaining;
                     } elseif ($daysOverdue <= 7) {
@@ -125,8 +120,8 @@ class ReportsController extends Controller
         ]);
 
         $period = $data['period'] ?? 'daily';
-        $endDate = $data['end_date'] ? Carbon::parse($data['end_date'])->endOfDay() : now('Asia/Manila')->endOfDay();
-        $startDate = $data['start_date'] ? Carbon::parse($data['start_date'])->startOfDay() : $endDate->copy()->subDays(30)->startOfDay();
+        $endDate = ! empty($data['end_date']) ? Carbon::parse($data['end_date'], 'Asia/Manila')->endOfDay() : now('Asia/Manila')->endOfDay();
+        $startDate = ! empty($data['start_date']) ? Carbon::parse($data['start_date'], 'Asia/Manila')->startOfDay() : $endDate->copy()->subDays(30)->startOfDay();
 
         $query = $request->user()->transactions()
             ->where('type', TransactionType::Payment)
@@ -193,8 +188,8 @@ class ReportsController extends Controller
             'limit' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
-        $endDate = $data['end_date'] ? Carbon::parse($data['end_date'])->endOfDay() : now('Asia/Manila')->endOfDay();
-        $startDate = $data['start_date'] ? Carbon::parse($data['start_date'])->startOfDay() : $endDate->copy()->subDays(30)->startOfDay();
+        $endDate = ! empty($data['end_date']) ? Carbon::parse($data['end_date'], 'Asia/Manila')->endOfDay() : now('Asia/Manila')->endOfDay();
+        $startDate = ! empty($data['start_date']) ? Carbon::parse($data['start_date'], 'Asia/Manila')->startOfDay() : $endDate->copy()->subDays(30)->startOfDay();
         $limit = $data['limit'] ?? 20;
 
         $items = TransactionItem::query()
@@ -217,6 +212,12 @@ class ReportsController extends Controller
 
         $totalRevenue = $items->sum('total_revenue');
         $totalQuantity = $items->sum('total_quantity');
+        $productImages = $request->user()->products()->pluck('image_url', 'name');
+        $items = $items->map(function ($item) use ($productImages) {
+            $item->image_url = $productImages[$item->name] ?? null;
+
+            return $item;
+        });
         $totalTransactions = Transaction::query()
             ->where('user_id', $request->user()->id)
             ->where('type', TransactionType::Utang)
@@ -229,6 +230,7 @@ class ReportsController extends Controller
                 'products' => $items->map(function ($item) {
                     return [
                         'name' => $item->name,
+                        'image_url' => $item->image_url,
                         'total_quantity' => (int) $item->total_quantity,
                         'total_revenue' => number_format($item->total_revenue, 2, '.', ''),
                         'avg_unit_price' => number_format($item->avg_unit_price, 2, '.', ''),
@@ -259,8 +261,8 @@ class ReportsController extends Controller
             'end_date' => ['nullable', 'date_format:Y-m-d'],
         ]);
 
-        $endDate = $data['end_date'] ? Carbon::parse($data['end_date'])->endOfDay() : now('Asia/Manila')->endOfDay();
-        $startDate = $data['start_date'] ? Carbon::parse($data['start_date'])->startOfDay() : $endDate->copy()->subDays(30)->startOfDay();
+        $endDate = ! empty($data['end_date']) ? Carbon::parse($data['end_date'], 'Asia/Manila')->endOfDay() : now('Asia/Manila')->endOfDay();
+        $startDate = ! empty($data['start_date']) ? Carbon::parse($data['start_date'], 'Asia/Manila')->startOfDay() : $endDate->copy()->subDays(30)->startOfDay();
 
         // Revenue (utang recorded in period)
         $utangQuery = $request->user()->transactions()

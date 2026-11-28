@@ -1,13 +1,16 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Plus, Trash2 } from 'lucide-react'
+import { Barcode, Filter, Package, Trash2, User, X } from 'lucide-react'
+import api from '../api/axios'
 import { apiProblem, recordTransaction } from '../api/ledger'
+import BarcodeScannerModal from '../components/barcode-scanner-modal'
 import { useNotice } from '../components/ledger-context'
 import { ErrorState, Pagination, Skeleton } from '../components/ledger-ui'
 import { useDebounced, useLedgerQuery } from '../hooks/use-ledger-query'
 import type {
   Customer,
   Page,
+  Product,
   Result,
   TransactionInput,
   TransactionType,
@@ -22,26 +25,161 @@ function CustomerPicker({
   payment: boolean
 }) {
   const [search, setSearch] = useState('')
+  const [sort, setSort] = useState<'name' | 'balance' | 'date'>('name')
+  const [order, setOrder] = useState<'asc' | 'desc'>('asc')
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
+  const [showFilters, setShowFilters] = useState(false)
   const [page, setPage] = useState(1)
+  const hasActiveFilters = sort !== 'name' || order !== 'asc' || Boolean(dateFrom) || Boolean(dateTo)
   const term = useDebounced(search)
+  const params = new URLSearchParams({
+    search: term,
+    status: payment ? 'all' : 'active',
+    sort,
+    order,
+    page: String(page),
+  })
+  if (dateFrom) params.set('date_from', dateFrom)
+  if (dateTo) params.set('date_to', dateTo)
   const query = useLedgerQuery<Page<Customer>>(
-    `/api/customers?${new URLSearchParams({ search: term, status: payment ? 'all' : 'active', page: String(page) })}`,
+    `/api/customers?${params}`,
   )
   return (
     <section className="ledger-card">
       <h2>Select customer</h2>
-      <label className="ledger-field">
-        Search name or phone
-        <input
-          type="search"
-          value={search}
-          onChange={(event) => {
-            setSearch(event.target.value)
-            setPage(1)
+      <div className="ledger-field">
+        <label htmlFor="customer-picker-search">Search name or phone</label>
+        <div className="ledger-pick-search-row">
+          <button
+            type="button"
+            className={`ledger-pick-filter-btn ${hasActiveFilters ? 'active' : ''}`}
+            onClick={() => setShowFilters(true)}
+            title="Filters"
+            aria-label="Open filters"
+            aria-expanded={showFilters}
+            aria-controls="customer-filter-modal"
+          >
+            <Filter size={18} />
+          </button>
+          <input
+            id="customer-picker-search"
+            type="search"
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value)
+              setPage(1)
+            }}
+            placeholder="Find a customer"
+          />
+        </div>
+      </div>
+      {showFilters && (
+        <div
+          className="ledger-filter-modal-backdrop"
+          onClick={() => setShowFilters(false)}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') setShowFilters(false)
           }}
-          placeholder="Find a customer"
-        />
-      </label>
+        >
+          <div
+            id="customer-filter-modal"
+            className="ledger-filter-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="customer-filter-modal-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="ledger-filter-modal-header">
+              <div className="ledger-filter-modal-title-wrap">
+                <Filter size={18} aria-hidden="true" />
+                <h3 id="customer-filter-modal-title">Filter Customers</h3>
+              </div>
+              <button
+                type="button"
+                className="ledger-filter-modal-close"
+                onClick={() => setShowFilters(false)}
+                aria-label="Close filters"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="ledger-filter-modal-body">
+              <label className="ledger-pick-filter">
+                <span>Sort</span>
+                <select
+                  value={sort}
+                  onChange={(event) => {
+                    setSort(event.target.value as 'name' | 'balance' | 'date')
+                    setPage(1)
+                  }}
+                >
+                  <option value="name">Name</option>
+                  <option value="balance">Balance</option>
+                  <option value="date">Date</option>
+                </select>
+              </label>
+              <label className="ledger-pick-filter">
+                <span>Order</span>
+                <select
+                  value={order}
+                  onChange={(event) => {
+                    setOrder(event.target.value as 'asc' | 'desc')
+                    setPage(1)
+                  }}
+                >
+                  <option value="asc">Ascending</option>
+                  <option value="desc">Descending</option>
+                </select>
+              </label>
+              <label className="ledger-pick-filter">
+                <span>From</span>
+                <input
+                  type="date"
+                  value={dateFrom}
+                  onChange={(event) => {
+                    setDateFrom(event.target.value)
+                    setPage(1)
+                  }}
+                />
+              </label>
+              <label className="ledger-pick-filter">
+                <span>To</span>
+                <input
+                  type="date"
+                  value={dateTo}
+                  onChange={(event) => {
+                    setDateTo(event.target.value)
+                    setPage(1)
+                  }}
+                />
+              </label>
+            </div>
+            <div className="ledger-filter-modal-footer">
+              <button
+                type="button"
+                className="ledger-pick-clear"
+                onClick={() => {
+                  setSort('name')
+                  setOrder('asc')
+                  setDateFrom('')
+                  setDateTo('')
+                  setPage(1)
+                }}
+              >
+                Reset
+              </button>
+              <button
+                type="button"
+                className="ledger-button"
+                onClick={() => setShowFilters(false)}
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {query.loading ? (
         <Skeleton />
       ) : query.error ? (
@@ -54,9 +192,14 @@ function CustomerPicker({
                 {query.data.data.map((customer) => (
                   <li key={customer.id}>
                     <button onClick={() => onSelect(String(customer.id))}>
-                      <span>
-                        {customer.name}
-                        {customer.archived_at && <small> · Archived</small>}
+                      <span className="ledger-pick-customer">
+                        <span className="ledger-pick-avatar" aria-hidden="true">
+                          <User size={18} />
+                        </span>
+                        <span className="ledger-pick-name">
+                          {customer.name}
+                          {customer.archived_at && <small> · Archived</small>}
+                        </span>
                       </span>
                       <strong>{money(customer.outstanding_balance)}</strong>
                     </button>
@@ -89,7 +232,22 @@ function EntryForm({
   const notify = useNotice()
   const [amount, setAmount] = useState('')
   const [entryMode, setEntryMode] = useState<'amount' | 'items'>('amount')
-  const [items, setItems] = useState([{ key: 1, name: '', quantity: '1', unitPrice: '' }])
+  const [items, setItems] = useState<
+    Array<{
+      key: number
+      productId: number
+      sku: string
+      name: string
+      unit: string
+      quantity: string
+      unitPrice: string
+      stock: number
+      imageUrl?: string | null
+    }>
+  >([])
+  const [scannerOpen, setScannerOpen] = useState(false)
+  const [scanLookupBusy, setScanLookupBusy] = useState(false)
+  const [scanError, setScanError] = useState('')
   const [dueDate, setDueDate] = useState('')
   const [notes, setNotes] = useState('')
   const [creditLimitOverride, setCreditLimitOverride] = useState(false)
@@ -115,7 +273,7 @@ function EntryForm({
     return Boolean(item.name.trim()) &&
       /^\d{1,6}$/.test(item.quantity) &&
       quantity >= 1 &&
-      quantity <= 100000 &&
+      quantity <= item.stock &&
       previewCents(item.unitPrice) > 0
   })
   const canRecord = !blocked &&
@@ -151,6 +309,7 @@ function EntryForm({
         ? { amount }
         : {
             items: items.map((item) => ({
+              product_id: item.productId,
               name: item.name.trim(),
               quantity: Number(item.quantity),
               unit_price: item.unitPrice,
@@ -185,25 +344,99 @@ function EntryForm({
     }
   }
 
-  function updateItem(key: number, field: 'name' | 'quantity' | 'unitPrice', value: string) {
-    setItems((current) => current.map((item) => item.key === key ? { ...item, [field]: value } : item))
+  function updateItemQuantity(key: number, value: string) {
+    setItems((current) => current.map((item) => item.key === key ? { ...item, quantity: value } : item))
     setErrors((current) => ({ ...current, items: '' }))
   }
 
-  function addItem() {
-    setItems((current) => [
-      ...current,
-      { key: Math.max(0, ...current.map((item) => item.key)) + 1, name: '', quantity: '1', unitPrice: '' },
-    ])
+  async function handleBarcodeDetected(rawCode: string) {
+    const code = rawCode.trim()
+    if (!code) return
+
+    setScanLookupBusy(true)
+    setScanError('')
+    setErrors((current) => ({ ...current, items: '' }))
+
+    try {
+      const { data } = await api.get<Page<Product>>('/api/products', {
+        params: { search: code, status: 'active', page: 1 },
+      })
+
+      const normalized = code.toLowerCase()
+      const matched =
+        data.data.find((product) => product.sku?.trim().toLowerCase() === normalized) ??
+        (data.data.length === 1 ? data.data[0] : undefined)
+
+      if (!matched) {
+        setScanError(`No active product found with barcode "${code}". Make sure the product is saved with this SKU/barcode.`)
+        return
+      }
+
+      if (previewCents(matched.price) <= 0) {
+        setScanError(`"${matched.name}" has a price of ₱0.00. Please set its price in Products first.`)
+        return
+      }
+
+      if (matched.stock <= 0) {
+        setScanError(`"${matched.name}" is out of stock (0 ${matched.unit} left).`)
+        return
+      }
+
+      setItems((current) => {
+        const existing = current.find((entry) => entry.productId === matched.id)
+        if (existing) {
+          const currentQty = Number(existing.quantity) || 0
+          if (currentQty >= matched.stock) {
+            setScanError(`Only ${matched.stock} ${matched.unit} available for "${matched.name}".`)
+            return current
+          }
+          return current.map((entry) =>
+            entry.productId === matched.id
+              ? { ...entry, quantity: String(currentQty + 1), stock: matched.stock, imageUrl: matched.image_url }
+              : entry,
+          )
+        }
+
+        const nextKey = Math.max(0, ...current.map((entry) => entry.key)) + 1
+        return [
+          ...current,
+          {
+            key: nextKey,
+            productId: matched.id,
+            sku: matched.sku ?? code,
+            name: matched.name,
+            unit: matched.unit,
+            quantity: '1',
+            unitPrice: matched.price,
+            stock: matched.stock,
+            imageUrl: matched.image_url,
+          },
+        ]
+      })
+    } catch (caught) {
+      const problem = apiProblem(caught)
+      if (problem.unauthenticated) {
+        navigate('/login', { replace: true })
+        return
+      }
+      setScanError(problem.message)
+    } finally {
+      setScanLookupBusy(false)
+    }
   }
 
   return (
     <>
       <form className="ledger-card ledger-form transaction-entry" onSubmit={submit} aria-busy={busy}>
         <div className="transaction-customer">
-          <div>
-            <p className="dashboard__eyebrow">Customer</p>
-            <h2>{customer.name}</h2>
+          <div className="transaction-customer__info">
+            <span className="ledger-pick-avatar ledger-pick-avatar--lg" aria-hidden="true">
+              <User size={20} />
+            </span>
+            <div>
+              <p className="dashboard__eyebrow">Customer</p>
+              <h2>{customer.name}</h2>
+            </div>
           </div>
           <div className="transaction-customer__balance">
             <span>Current balance</span>
@@ -269,42 +502,112 @@ function EntryForm({
             <div className="entry-items__heading">
               <div>
                 <h3 id="entry-items-title">Purchase items</h3>
-                <p>Add each item and its price. Subtotals are calculated for you.</p>
+                <p>Scan a product barcode to load its details automatically.</p>
               </div>
-              <button className="ledger-button ledger-button--secondary" type="button" onClick={addItem} disabled={busy}>
-                <Plus size={16} aria-hidden="true" /> Add item
+              <button
+                className="ledger-button ledger-button--secondary"
+                type="button"
+                onClick={() => {
+                  setScanError('')
+                  setScannerOpen(true)
+                }}
+                disabled={busy || blocked || scanLookupBusy}
+              >
+                <Barcode size={16} aria-hidden="true" />{' '}
+                {scanLookupBusy ? 'Looking up…' : 'Scan Barcode'}
               </button>
             </div>
-            {items.map((item, index) => {
-              const quantity = /^\d{1,6}$/.test(item.quantity) ? Number(item.quantity) : 0
-              const subtotal = previewCents(item.unitPrice) * quantity
-              return (
-                <fieldset className="ledger-line-item" key={item.key}>
-                  <legend>Item {index + 1}</legend>
-                  <label className="ledger-field">
-                    Item description
-                    <input value={item.name} onChange={(event) => updateItem(item.key, 'name', event.target.value)} maxLength={255} required disabled={busy || blocked} placeholder="e.g. Rice, 1 kg" />
-                  </label>
-                  <div className="ledger-line-item__fields">
-                    <label className="ledger-field">
-                      Quantity
-                      <input type="number" min="1" max="100000" step="1" value={item.quantity} onChange={(event) => updateItem(item.key, 'quantity', event.target.value)} required disabled={busy || blocked} />
-                    </label>
-                    <label className="ledger-field">
-                      Unit price (₱)
-                      <input type="text" inputMode="decimal" pattern="[0-9]{1,10}(\.[0-9]{1,2})?" value={item.unitPrice} onChange={(event) => updateItem(item.key, 'unitPrice', event.target.value)} required disabled={busy || blocked} placeholder="0.00" />
-                    </label>
-                    <div className="ledger-line-item__subtotal">
-                      <span>Subtotal</span>
-                      <strong>{money(subtotal / 100)}</strong>
+            {scanError && (
+              <p className="ledger-field-error" role="alert">
+                {scanError}
+              </p>
+            )}
+            {items.length === 0 ? (
+              <p className="ledger-empty">
+                No items scanned yet. Click <strong>Scan Barcode</strong> to add products.
+              </p>
+            ) : (
+              items.map((item, index) => {
+                const quantity = /^\d{1,6}$/.test(item.quantity) ? Number(item.quantity) : 0
+                const subtotal = previewCents(item.unitPrice) * quantity
+                return (
+                  <fieldset className="ledger-line-item" key={item.key}>
+                    <legend>Item {index + 1}</legend>
+                    <div className="ledger-review" aria-label="Scanned product details">
+                      <div>
+                        <span>Product</span>
+                        <strong className="ledger-item-row">
+                          {item.imageUrl ? (
+                            <img
+                              src={item.imageUrl}
+                              alt={item.name}
+                              className="ledger-item-thumb"
+                              loading="lazy"
+                            />
+                          ) : (
+                            <span className="ledger-item-thumb ledger-item-thumb--empty" aria-hidden="true">
+                              <Package size={16} />
+                            </span>
+                          )}
+                          <span>{item.name}</span>
+                        </strong>
+                      </div>
+                      <div>
+                        <span>Barcode / SKU</span>
+                        <strong>{item.sku}</strong>
+                      </div>
+                      <div>
+                        <span>Unit price</span>
+                        <strong>
+                          {money(item.unitPrice)} / {item.unit}
+                        </strong>
+                      </div>
+                      <div>
+                        <span>Available stock</span>
+                        <strong>
+                          {item.stock} {item.unit}
+                        </strong>
+                      </div>
                     </div>
-                  </div>
-                  <button className="ledger-line-item__remove" type="button" onClick={() => setItems((current) => current.length > 1 ? current.filter((entry) => entry.key !== item.key) : current)} disabled={busy || blocked || items.length === 1} aria-label={`Remove item ${index + 1}`}>
-                    <Trash2 size={16} aria-hidden="true" /> Remove
-                  </button>
-                </fieldset>
-              )
-            })}
+                    <div className="ledger-line-item__fields">
+                      <label className="ledger-field">
+                        Quantity ({item.unit})
+                        <input
+                          type="number"
+                          min="1"
+                          max={item.stock}
+                          step="1"
+                          value={item.quantity}
+                          onChange={(event) => updateItemQuantity(item.key, event.target.value)}
+                          required
+                          disabled={busy || blocked}
+                        />
+                      </label>
+                      <div className="ledger-line-item__subtotal">
+                        <span>Subtotal</span>
+                        <strong>{money(subtotal / 100)}</strong>
+                      </div>
+                    </div>
+                    {quantity > item.stock && (
+                      <p className="ledger-field-error" role="alert">
+                        Quantity exceeds available stock ({item.stock} {item.unit}).
+                      </p>
+                    )}
+                    <button
+                      className="ledger-line-item__remove"
+                      type="button"
+                      onClick={() =>
+                        setItems((current) => current.filter((entry) => entry.key !== item.key))
+                      }
+                      disabled={busy || blocked}
+                      aria-label={`Remove ${item.name}`}
+                    >
+                      <Trash2 size={16} aria-hidden="true" /> Remove
+                    </button>
+                  </fieldset>
+                )
+              })
+            )}
             {errors.items && <p className="ledger-field-error" role="alert">{errors.items}</p>}
             <div className="entry-total" aria-live="polite">
               <span>Total utang</span>
@@ -372,6 +675,13 @@ function EntryForm({
           </button>
         </div>
       </dialog>
+
+      <BarcodeScannerModal
+        open={scannerOpen}
+        title="Scan Product Barcode"
+        onClose={() => setScannerOpen(false)}
+        onDetected={(code) => void handleBarcodeDetected(code)}
+      />
     </>
   )
 }

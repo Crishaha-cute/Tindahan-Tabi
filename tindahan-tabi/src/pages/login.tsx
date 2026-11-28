@@ -144,7 +144,19 @@ function Login() {
 
     setGoogleError(false)
     setIsGoogleRedirecting(true)
-    window.location.assign(`${API_BASE_URL}/auth/google/redirect`)
+    const isLocal =
+      window.location.hostname === 'localhost' ||
+      window.location.hostname === '127.0.0.1'
+
+    if (isLocal) {
+      const backendUrl =
+        API_BASE_URL || import.meta.env.VITE_API_URL || 'http://localhost:8000'
+      window.location.assign(`${backendUrl.replace(/\/$/, '')}/auth/google/redirect`)
+      return
+    }
+
+    const frontend = encodeURIComponent(window.location.origin)
+    window.location.assign(`/auth/google/redirect?frontend=${frontend}`)
   }
 
   return (

@@ -15,10 +15,12 @@ export type Customer = {
 export type TransactionType = 'UTANG' | 'PAYMENT'
 export type TransactionItem = {
   id: number
+  product_id?: number | null
   name: string
   quantity: number
   unit_price: string
   subtotal: string
+  image_url?: string | null
 }
 export type Transaction = {
   id: number
@@ -78,6 +80,7 @@ export type LowStockProduct = {
 export type Product = {
   id: number
   name: string
+  category: string | null
   sku: string | null
   unit: string
   price: string
@@ -93,6 +96,7 @@ export type Product = {
 
 export type ProductInput = {
   name: string
+  category?: string | null
   sku?: string | null
   unit: string
   price: string
@@ -172,6 +176,7 @@ export type CollectionsReport = {
 
 export type ProductSalesItem = {
   name: string
+  image_url?: string | null
   total_quantity: number
   total_revenue: string
   avg_unit_price: string

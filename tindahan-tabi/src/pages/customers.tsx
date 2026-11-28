@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ChevronRight, Plus, Search } from 'lucide-react'
 import {
   CustomerStatus,
@@ -13,13 +13,34 @@ import type { Customer, Page } from '../types/ledger'
 import { dateTime, initials, money } from '../utils/format'
 
 export default function Customers() {
-  const [search, setSearch] = useState('')
-  const [status, setStatus] = useState('active')
-  const [page, setPage] = useState(1)
-  const term = useDebounced(search)
-  const query = useLedgerQuery<Page<Customer>>(
-    `/api/customers?${new URLSearchParams({ search: term, status, page: String(page) })}`,
-  )
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [search, setSearch] = useState(searchParams.get('search') ?? '')
+  const rawStatus = searchParams.get('status')
+  const status =
+    rawStatus === 'archived' || rawStatus === 'all' ? rawStatus : 'active'
+  const page = Math.max(1, Number(searchParams.get('page') ?? '1') || 1)
+  const term = useDebounced(search.trim())
+
+  const updateParams = (nextSearch: string, nextStatus: string, nextPage: number) => {
+    const next = new URLSearchParams()
+    if (nextSearch.trim()) next.set('search', nextSearch.trim())
+    next.set('status', nextStatus)
+    next.set('page', String(nextPage))
+    setSearchParams(next, { replace: true })
+  }
+
+  const queryParams = new URLSearchParams({
+    status,
+    page: String(page),
+  })
+  if (term) queryParams.set('search', term)
+
+  const query = useLedgerQuery<Page<Customer>>(`/api/customers?${queryParams}`)
+  const filteredCustomers = (query.data?.data ?? []).filter((customer) => {
+    if (status === 'active') return !customer.archived_at
+    if (status === 'archived') return Boolean(customer.archived_at)
+    return true
+  })
   return (
     <>
       <header className="ledger-page-heading">
@@ -45,7 +66,7 @@ export default function Customers() {
             value={search}
             onChange={(event) => {
               setSearch(event.target.value)
-              setPage(1)
+              updateParams(event.target.value, status, 1)
             }}
           />
         </label>
@@ -54,8 +75,7 @@ export default function Customers() {
           <select
             value={status}
             onChange={(event) => {
-              setStatus(event.target.value)
-              setPage(1)
+              updateParams(search, event.target.value, 1)
             }}
           >
             <option value="active">Active customers</option>
@@ -71,31 +91,37 @@ export default function Customers() {
       ) : (
         query.data && (
           <>
-            {!query.data.data.length ? (
+            {!filteredCustomers.length ? (
               <EmptyState
                 title={
                   term
                     ? 'No customers found.'
                     : status === 'archived'
                       ? 'No archived customers.'
-                      : 'No customers yet.'
+                      : status === 'active'
+                        ? 'No active customers.'
+                        : 'No customers yet.'
                 }
               >
                 <p>
                   {term
                     ? 'Try another name or phone number.'
-                    : 'Add your first customer to start tracking utang.'}
+                    : status === 'archived'
+                      ? 'Archived customers will appear here.'
+                      : 'Add your first customer to start tracking utang.'}
                 </p>
-                <Link
-                  className="ledger-button ledger-button--secondary"
-                  to="/customers/new"
-                >
-                  Add Customer
-                </Link>
+                {status !== 'archived' && (
+                  <Link
+                    className="ledger-button ledger-button--secondary"
+                    to="/customers/new"
+                  >
+                    Add Customer
+                  </Link>
+                )}
               </EmptyState>
             ) : (
               <ul className="ledger-list customer-list">
-                {query.data.data.map((customer) => (
+                {filteredCustomers.map((customer) => (
                   <li key={customer.id}>
                     <Link
                       className="ledger-row"
@@ -120,7 +146,10 @@ export default function Customers() {
                 ))}
               </ul>
             )}
-            <Pagination meta={query.data.meta} onPage={setPage} />
+            <Pagination
+              meta={query.data.meta}
+              onPage={(nextPage) => updateParams(search, status, nextPage)}
+            />
           </>
         )
       )}

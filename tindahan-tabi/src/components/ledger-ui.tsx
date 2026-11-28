@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { ArrowDownLeft, ArrowUpRight, ChevronRight } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, ChevronRight, Package } from 'lucide-react'
 import type { Customer, Page, Transaction } from '../types/ledger'
 import { dateTime, money } from '../utils/format'
 
@@ -127,6 +127,27 @@ export function TransactionList({
                 <span>
                   {payment ? 'Payment' : 'Utang'} · {dateTime(entry.created_at)}
                 </span>
+                {entry.items && entry.items.length > 0 && (
+                  <ul className="ledger-row-items">
+                    {entry.items.map((item) => (
+                      <li key={item.id}>
+                        {item.image_url ? (
+                          <img
+                            src={item.image_url}
+                            alt={item.name}
+                            className="ledger-row-item-thumb"
+                            loading="lazy"
+                          />
+                        ) : (
+                          <Package size={12} aria-hidden="true" />
+                        )}
+                        <span>
+                          {item.name} × {item.quantity} ({money(item.subtotal)})
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 {entry.notes && <p>{entry.notes}</p>}
               </div>
               <strong className="ledger-amount">

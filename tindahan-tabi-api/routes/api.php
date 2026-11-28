@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ChatbotController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ProductController;
@@ -19,11 +20,13 @@ Route::middleware('auth:sanctum')->group(function () {
         return $request->user();
     });
 
-    Route::apiResource('customers', CustomerController::class)->only(['index', 'store', 'show', 'update']);
+    Route::apiResource('customers', CustomerController::class)->only(['index', 'store', 'show', 'update', 'destroy']);
     Route::patch('/customers/{customer}/archive', [CustomerController::class, 'archive']);
     Route::apiResource('transactions', TransactionController::class)->only(['index', 'show', 'store']);
+    Route::post('/products/image', [ProductController::class, 'uploadImage']);
     Route::apiResource('products', ProductController::class)->only(['index', 'store', 'show', 'update', 'destroy']);
     Route::get('/dashboard', DashboardController::class);
+    Route::post('/chatbot', ChatbotController::class);
 
     // Reports routes
     Route::get('/reports/aging', [ReportsController::class, 'aging']);

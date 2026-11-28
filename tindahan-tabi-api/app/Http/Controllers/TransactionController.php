@@ -19,7 +19,7 @@ class TransactionController extends Controller
             'type' => ['nullable', Rule::enum(TransactionType::class)],
             'page' => ['nullable', 'integer', 'min:1'],
         ]);
-        $query = $request->user()->transactions()->with('customer');
+        $query = $request->user()->transactions()->with(['customer', 'items.product']);
         if (! empty($data['customer_id'])) {
             $customer = $request->user()->customers()->findOrFail($data['customer_id']);
             $query->where('customer_id', $customer->id);
@@ -33,7 +33,7 @@ class TransactionController extends Controller
 
     public function show(Request $request, string $transaction): TransactionResource
     {
-        return new TransactionResource($request->user()->transactions()->with(['customer', 'items'])->findOrFail($transaction));
+        return new TransactionResource($request->user()->transactions()->with(['customer', 'items.product'])->findOrFail($transaction));
     }
 
     public function store(Request $request, Ledger $ledger): JsonResponse
@@ -47,7 +47,8 @@ class TransactionController extends Controller
             'due_date' => ['nullable', 'date_format:Y-m-d', 'prohibited_if:type,PAYMENT'],
             'notes' => ['nullable', 'string', 'max:5000'],
             'items' => ['sometimes', 'array', 'min:1', 'max:100', 'prohibited_if:type,PAYMENT'],
-            'items.*' => ['array:name,quantity,unit_price'],
+            'items.*' => ['array'],
+            'items.*.product_id' => ['nullable', 'integer', 'min:1'],
             'items.*.name' => ['required', 'string', 'max:255'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:100000'],
             'items.*.unit_price' => ['required', ...$money],

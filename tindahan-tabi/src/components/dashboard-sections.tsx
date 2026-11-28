@@ -271,7 +271,7 @@ export function RecentTransactions({ data }: { data: Transaction[] }) {
                 const payment = entry.type === 'PAYMENT'
                 const Icon = payment ? ArrowDownLeft : ArrowUpRight
                 const itemLabel = entry.items?.length
-                  ? `${entry.items.length} ${entry.items.length === 1 ? 'item' : 'items'}`
+                  ? entry.items.map((item) => `${item.name} × ${item.quantity}`).join(', ')
                   : 'Recorded'
                 return (
                   <tr key={entry.id}>
@@ -282,7 +282,28 @@ export function RecentTransactions({ data }: { data: Transaction[] }) {
                     </td>
                     <td>
                       <Link to={`/transactions/${entry.id}`} className="d-txn-name">{entry.customer.name}</Link>
-                      <span className="d-txn-sub">{payment ? 'Payment' : 'Utang'} · {itemLabel}</span>
+                      {entry.items?.length ? (
+                        <span className="d-txn-sub d-txn-sub--items">
+                          <span>{payment ? 'Payment' : 'Utang'} ·</span>
+                          {entry.items.map((item) => (
+                            <span key={item.id} className="d-txn-item-chip">
+                              {item.image_url ? (
+                                <img
+                                  src={item.image_url}
+                                  alt={item.name}
+                                  className="d-txn-item-thumb"
+                                  loading="lazy"
+                                />
+                              ) : (
+                                <Package size={12} aria-hidden="true" />
+                              )}
+                              <span>{item.name} × {item.quantity}</span>
+                            </span>
+                          ))}
+                        </span>
+                      ) : (
+                        <span className="d-txn-sub">{payment ? 'Payment' : 'Utang'} · {itemLabel}</span>
+                      )}
                     </td>
                     <td className="d-table--right">
                       <b className={`d-txn-amount ${payment ? 'is-payment' : 'is-utang'}`}>
@@ -314,7 +335,16 @@ export function LowStock({ data }: { data?: LowStockProduct[] }) {
           <ul className="d-stock-list">
             {data.slice(0, 4).map((product) => (
               <li key={product.id} className="d-stock-item">
-                <span className="d-stock-item__icon" aria-hidden="true"><Package size={18} /></span>
+                {product.image_url ? (
+                  <img
+                    src={product.image_url}
+                    alt={product.name}
+                    className="d-stock-item__thumb"
+                    loading="lazy"
+                  />
+                ) : (
+                  <span className="d-stock-item__icon" aria-hidden="true"><Package size={18} /></span>
+                )}
                 <span className="d-stock-item__copy">
                   <strong>{product.name}</strong>
                   <small>{product.stock} {product.unit} left</small>

@@ -1,0 +1,214 @@
+.barcode-modal__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(18, 63, 49, 0.55);
+  backdrop-filter: blur(3px);
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+}
+
+.barcode-modal {
+  width: min(28rem, 100%);
+  border-radius: 1rem;
+  border: 1px solid #d5ddd2;
+  background: #fffdf8;
+  color: #123f31;
+  box-shadow: 0 1.25rem 3rem rgba(18, 63, 49, 0.28);
+  overflow: hidden;
+  animation: barcode-modal-in 0.16s ease-out;
+}
+
+@keyframes barcode-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.barcode-modal__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  background: #123f31;
+  color: #fbf7ed;
+}
+
+.barcode-modal__title {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.barcode-modal__title h2 {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+}
+
+.barcode-modal__header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.barcode-modal__icon-btn {
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #fbf7ed;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.barcode-modal__icon-btn:hover,
+.barcode-modal__icon-btn.is-active {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.barcode-modal__viewport {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: #0d1f18;
+  overflow: hidden;
+}
+
+.barcode-modal__video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.2s ease;
+}
+
+.barcode-modal__video.is-zoomed {
+  transform: scale(1.3);
+}
+
+.barcode-modal__overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 1.25rem;
+  text-align: center;
+  color: #fbf7ed;
+  background: rgba(13, 31, 24, 0.82);
+  font-size: 0.88rem;
+}
+
+.barcode-modal__overlay--error p {
+  margin: 0;
+  max-width: 20rem;
+  line-height: 1.45;
+  color: #f8e4e4;
+}
+
+.barcode-modal__reticle {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  pointer-events: none;
+}
+
+.barcode-modal__reticle p {
+  margin: 0;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  background: rgba(18, 63, 49, 0.78);
+  color: #fbf7ed;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.barcode-modal__frame {
+  position: relative;
+  width: 72%;
+  height: 44%;
+  border: 2px solid rgba(251, 247, 237, 0.9);
+  border-radius: 0.75rem;
+  box-shadow: 0 0 0 9999px rgba(13, 31, 24, 0.35);
+  overflow: hidden;
+}
+
+.barcode-modal__laser {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  height: 2px;
+  background: #22c55e;
+  box-shadow: 0 0 8px #22c55e;
+  animation: barcode-scan-line 1.8s ease-in-out infinite;
+}
+
+@keyframes barcode-scan-line {
+  0%, 100% {
+    top: 16%;
+  }
+  50% {
+    top: 82%;
+  }
+}
+
+.barcode-modal__manual {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.85rem 1rem;
+  border-top: 1px solid #e1e6dc;
+  background: #fbf7ed;
+}
+
+.barcode-modal__manual input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid #cfd9cb;
+  border-radius: 0.5rem;
+  background: #fffdf8;
+  color: #123f31;
+  font-size: 0.85rem;
+  font-family: inherit;
+}
+
+.barcode-modal__manual input:focus {
+  outline: none;
+  border-color: #0c6b47;
+}
+
+.barcode-modal__manual button {
+  padding: 0.55rem 0.9rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: #0c6b47;
+  color: #fffdf8;
+  font-size: 0.84rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.barcode-modal__manual button:hover:not(:disabled) {
+  background: #123f31;
+}
+
+.barcode-modal__manual button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

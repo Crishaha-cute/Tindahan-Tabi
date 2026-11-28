@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, useRef, useCallback } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import api from '../api/axios'
 import { apiProblem, saveProduct } from '../api/ledger'
+import BarcodeScannerModal from '../components/barcode-scanner-modal'
 import type { Product, ProductInput, Result } from '../types/ledger'
 import {
   Image,
@@ -18,18 +19,13 @@ import {
 } from 'lucide-react'
 import './product-form.css'
 
-type BarcodeDetectorConstructor = new (options: {
-  formats: string[]
-}) => {
-  detect(video: HTMLVideoElement): Promise<Array<{ rawValue: string }>>
-}
-
 function ProductForm() {
   const navigate = useNavigate()
   const { id } = useParams()
   const isEditing = Boolean(id)
   const [formData, setFormData] = useState<ProductInput>({
     name: '',
+    category: '',
     sku: '',
     unit: 'pcs',
     price: '0.00',
@@ -44,11 +40,11 @@ function ProductForm() {
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState('')
   const [imagePreview, setImagePreview] = useState<string | null>(null)
-  const [imageFile, setImageFile] = useState<File | null>(null)
   const [uploadingImage, setUploadingImage] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [archiving, setArchiving] = useState(false)
   const [showActions, setShowActions] = useState(false)
+  const [scannerOpen, setScannerOpen] = useState(false)
   const dropdownRefs = useRef<Record<string, HTMLDivElement | null>>({})
 
   // Close dropdowns when clicking outside
@@ -80,6 +76,7 @@ function ProductForm() {
         const product = data.data
         const dataToSet = {
           name: product.name,
+          category: product.category ?? '',
           sku: product.sku ?? '',
           unit: product.unit,
           price: product.price,
@@ -101,24 +98,71 @@ function ProductForm() {
 
   const handleChange = useCallback((field: keyof ProductInput, value: string | number | boolean) => {
     setFormData((current) => ({ ...current, [field]: value }))
-    setErrors((current) => ({ ...current, [field]: undefined }))
+    setErrors((current) => {
+      if (!current[field]) return current
+      const next = { ...current }
+      delete next[field]
+      return next
+    })
+    setSubmitError('')
   }, [])
+
+  const isValidUrl = (url: string) => {
+    if (url.startsWith('/storage/')) return true
+    try {
+      const parsed = new URL(url)
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+    } catch {
+      return false
+    }
+  }
 
   const validateForm = () => {
     const newErrors: Partial<Record<keyof ProductInput, string>> = {}
-    if (!formData.name.trim()) newErrors.name = 'Product name is required'
-    if (!formData.unit.trim()) newErrors.unit = 'Unit is required'
-    const price = Number(formData.price)
-    if (isNaN(price) || price < 0) newErrors.price = 'Price must be a valid number'
-    if (formData.stock < 0) newErrors.stock = 'Stock cannot be negative'
-    if (formData.low_stock_threshold < 0) newErrors.low_stock_threshold = 'Threshold cannot be negative'
-    if (formData.image_url && !isValidUrl(formData.image_url)) newErrors.image_url = 'Invalid URL format'
+
+    if (!formData.name || !formData.name.trim()) {
+      newErrors.name = 'Product name is required'
+    } else if (formData.name.trim().length > 255) {
+      newErrors.name = 'Product name must not exceed 255 characters'
+    }
+
+    if (!formData.unit || !formData.unit.trim()) {
+      newErrors.unit = 'Unit is required'
+    } else if (formData.unit.trim().length > 20) {
+      newErrors.unit = 'Unit must not exceed 20 characters'
+    }
+
+    if (formData.price === undefined || formData.price === null || String(formData.price).trim() === '') {
+      newErrors.price = 'Price is required'
+    } else {
+      const price = Number(formData.price)
+      if (isNaN(price) || price < 0) {
+        newErrors.price = 'Price must be a valid positive number'
+      }
+    }
+
+    const rawStock = formData.stock as unknown as string | number
+    if (rawStock === '' || rawStock === undefined || rawStock === null || isNaN(Number(rawStock)) || Number(rawStock) < 0) {
+      newErrors.stock = 'Stock must be 0 or greater'
+    } else if (!Number.isInteger(Number(rawStock))) {
+      newErrors.stock = 'Stock must be a whole number (e.g. 1, 5, 10)'
+    }
+
+    const rawThreshold = formData.low_stock_threshold as unknown as string | number
+    if (rawThreshold === '' || rawThreshold === undefined || rawThreshold === null || isNaN(Number(rawThreshold)) || Number(rawThreshold) < 0) {
+      newErrors.low_stock_threshold = 'Threshold must be 0 or greater'
+    } else if (!Number.isInteger(Number(rawThreshold))) {
+      newErrors.low_stock_threshold = 'Threshold must be a whole number (e.g. 1, 5, 10)'
+    }
+
+    if (formData.image_url && formData.image_url.trim()) {
+      if (!isValidUrl(formData.image_url.trim())) {
+        newErrors.image_url = 'Image URL must be a valid web link starting with http:// or https://'
+      }
+    }
+
     setErrors(newErrors)
     return Object.keys(newErrors).length === 0
-  }
-
-  const isValidUrl = (url: string) => {
-    try { new URL(url); return true } catch { return false }
   }
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -126,8 +170,23 @@ function ProductForm() {
     if (!validateForm()) return
     setSubmitting(true)
     setSubmitError('')
+
+    const payload: ProductInput = {
+      ...formData,
+      name: formData.name.trim(),
+      category: formData.category && formData.category.trim() ? formData.category.trim() : null,
+      sku: formData.sku && formData.sku.trim() ? formData.sku.trim() : null,
+      unit: formData.unit.trim(),
+      price: String(Number(formData.price).toFixed(2)),
+      stock: Math.floor(Number(formData.stock) || 0),
+      low_stock_threshold: Math.floor(Number(formData.low_stock_threshold) || 0),
+      description: formData.description && formData.description.trim() ? formData.description.trim() : null,
+      image_url: formData.image_url && formData.image_url.trim() ? formData.image_url.trim() : null,
+      is_active: formData.is_active ?? true,
+    }
+
     try {
-      await saveProduct(formData, id)
+      await saveProduct(payload, id)
       navigate('/products', { replace: true })
     } catch (error: unknown) {
       const problem = apiProblem(error)
@@ -141,27 +200,57 @@ function ProductForm() {
   const handleImageUrlChange = (url: string) => {
     handleChange('image_url', url)
     setImagePreview(url || null)
-    setImageFile(null)
   }
 
-  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelect = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
     if (!file) return
-    if (!file.type.startsWith('image/')) { alert('Please select an image file'); return }
-    if (file.size > 5 * 1024 * 1024) { alert('Image must be less than 5MB'); return }
-    setImageFile(file)
+    if (!file.type.startsWith('image/')) {
+      setErrors((prev) => ({ ...prev, image_url: 'Please select an image file' }))
+      return
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setErrors((prev) => ({ ...prev, image_url: 'Image must be less than 5MB' }))
+      return
+    }
+
     setUploadingImage(true)
+    setErrors((prev) => {
+      if (!prev.image_url) return prev
+      const next = { ...prev }
+      delete next.image_url
+      return next
+    })
+
     const reader = new FileReader()
     reader.onload = (e) => setImagePreview(e.target?.result as string)
     reader.readAsDataURL(file)
-    // In production, upload to server here and get URL
-    setTimeout(() => { setUploadingImage(false); alert('Image upload would happen here. For now using preview only.') }, 1000)
+
+    try {
+      await api.get('/sanctum/csrf-cookie', { timeout: 15000 })
+      const payload = new FormData()
+      payload.append('image', file)
+      const { data } = await api.post<{ url: string }>('/api/products/image', payload, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        timeout: 30000,
+      })
+      handleChange('image_url', data.url)
+      setImagePreview(data.url)
+    } catch (error) {
+      const problem = apiProblem(error)
+      setErrors((prev) => ({
+        ...prev,
+        image_url: problem.message || 'Failed to upload image. Please try again.',
+      }))
+      setImagePreview(formData.image_url || null)
+    } finally {
+      setUploadingImage(false)
+    }
   }
 
   const clearImage = () => {
     handleChange('image_url', '')
     setImagePreview(null)
-    setImageFile(null)
     if (fileInputRef.current) fileInputRef.current.value = ''
   }
 
@@ -194,29 +283,8 @@ function ProductForm() {
     }
   }
 
-  const handleBarcodeScan = async () => {
-    if (!('BarcodeDetector' in window)) {
-      alert('Barcode scanning is not supported in this browser.')
-      return
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
-      const video = document.createElement('video')
-      video.srcObject = stream
-      video.setAttribute('playsinline', 'true')
-      await video.play()
-      const barcodeDetector = new (window as unknown as { BarcodeDetector: BarcodeDetectorConstructor }).BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39'] })
-      const barcodes = await barcodeDetector.detect(video)
-      stream.getTracks().forEach(track => track.stop())
-      if (barcodes.length > 0) {
-        handleChange('sku', barcodes[0].rawValue)
-      } else {
-        alert('No barcode detected. Try again.')
-      }
-    } catch (error) {
-      console.error('Barcode scan error:', error)
-      alert('Failed to scan barcode.')
-    }
+  const handleBarcodeScan = () => {
+    setScannerOpen(true)
   }
 
   const handleDuplicate = async () => {
@@ -345,7 +413,7 @@ function ProductForm() {
 
       {submitError && <div className="error-message" role="alert">{submitError}</div>}
 
-      {Object.keys(errors).length > 0 && (
+      {Object.entries(errors).filter(([, message]) => Boolean(message)).length > 0 && (
         <div
           ref={errorSummaryRef}
           className="error-summary"
@@ -354,17 +422,19 @@ function ProductForm() {
         >
           <h3>There are errors in the form</h3>
           <ul>
-            {Object.entries(errors).map(([field, message]) => (
-              <li key={field}>
-                <a href={`#${field}`} onClick={(e) => {
-                  e.preventDefault()
-                  const target = document.getElementById(field)
-                  target?.focus()
-                }}>
-                  {message}
-                </a>
-              </li>
-            ))}
+            {Object.entries(errors)
+              .filter(([, message]) => Boolean(message))
+              .map(([field, message]) => (
+                <li key={field}>
+                  <a href={`#${field}`} onClick={(e) => {
+                    e.preventDefault()
+                    const target = document.getElementById(field)
+                    target?.focus()
+                  }}>
+                    {message}
+                  </a>
+                </li>
+              ))}
           </ul>
         </div>
       )}
@@ -386,6 +456,23 @@ function ProductForm() {
               />
             </label>
             {errors.name && <p id="name-error" className="field-error" role="alert">{errors.name}</p>}
+
+            <label>
+              Category
+              <select
+                id="category"
+                value={formData.category ?? ''}
+                onChange={(event) => handleChange('category', event.target.value)}
+                aria-describedby={errors.category ? 'category-error' : undefined}
+              >
+                <option value="">Select category (optional)</option>
+                <option value="Food">Food</option>
+                <option value="Beverages">Beverages</option>
+                <option value="Hygiene">Hygiene</option>
+                <option value="Household & Cleaning">Household &amp; Cleaning</option>
+              </select>
+            </label>
+            {errors.category && <p id="category-error" className="field-error" role="alert">{errors.category}</p>}
 
             <div className="field-row">
               <label>
@@ -476,24 +563,32 @@ function ProductForm() {
               <label>
                 Stock <span className="required">*</span>
                 <input
+                  id="stock"
                   type="number"
                   min="0"
-                  value={formData.stock}
-                  onChange={(event) => handleChange('stock', Number(event.target.value))}
+                  step="1"
+                  value={formData.stock ?? 0}
+                  onChange={(event) => handleChange('stock', event.target.value === '' ? '' : Number(event.target.value))}
                   required
+                  aria-describedby={errors.stock ? 'stock-error' : undefined}
                 />
               </label>
               <label>
                 Low Stock Threshold <span className="required">*</span>
                 <input
+                  id="low_stock_threshold"
                   type="number"
                   min="0"
-                  value={formData.low_stock_threshold}
-                  onChange={(event) => handleChange('low_stock_threshold', Number(event.target.value))}
+                  step="1"
+                  value={formData.low_stock_threshold ?? 5}
+                  onChange={(event) => handleChange('low_stock_threshold', event.target.value === '' ? '' : Number(event.target.value))}
                   required
+                  aria-describedby={errors.low_stock_threshold ? 'threshold-error' : undefined}
                 />
               </label>
             </div>
+            {errors.stock && <p id="stock-error" className="field-error" role="alert">{errors.stock}</p>}
+            {errors.low_stock_threshold && <p id="threshold-error" className="field-error" role="alert">{errors.low_stock_threshold}</p>}
 
             <div className="stock-indicator">
               <span className="indicator-label">Stock Status:</span>
@@ -554,14 +649,15 @@ function ProductForm() {
               <label>
                 Image URL (alternative)
                 <input
-                  type="url"
+                  id="image_url"
+                  type="text"
                   value={formData.image_url ?? ''}
                   onChange={(event) => handleImageUrlChange(event.target.value)}
                   placeholder="https://example.com/image.jpg"
+                  aria-describedby={errors.image_url ? 'image_url-error' : undefined}
                 />
               </label>
-              {errors.image_url && <p className="field-error" role="alert">{errors.image_url}</p>}
-              {imageFile && <p className="field-hint">This is a local preview only; uploaded files are not saved yet. Add an image URL to keep an image on the product.</p>}
+              {errors.image_url && <p id="image_url-error" className="field-error" role="alert">{errors.image_url}</p>}
             </div>
           </div>
 
@@ -598,6 +694,13 @@ function ProductForm() {
           </button>
         </div>
       </form>
+
+      <BarcodeScannerModal
+        open={scannerOpen}
+        title="Scan Product Barcode (SKU)"
+        onClose={() => setScannerOpen(false)}
+        onDetected={(code) => handleChange('sku', code)}
+      />
     </div>
   )
 }

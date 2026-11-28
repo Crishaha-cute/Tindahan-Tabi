@@ -577,8 +577,17 @@ a {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding-bottom: 0.9rem;
-  border-bottom: 1px solid var(--color-border);
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  background: var(--color-background, #fafaf5);
+}
+
+.transaction-customer__info {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
 }
 
 .transaction-customer h2 {

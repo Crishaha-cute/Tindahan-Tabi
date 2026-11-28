@@ -1,6 +1,8 @@
 import { Link, useSearchParams } from 'react-router-dom'
 import { useState, useCallback, useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { apiProblem, deleteProduct, saveProduct } from '../api/ledger'
+import BarcodeScannerModal from '../components/barcode-scanner-modal'
 import { useNotice } from '../components/ledger-context'
 import { useLedgerQuery } from '../hooks/use-ledger-query'
 import type { Page, Product, ProductInput } from '../types/ledger'
@@ -21,21 +23,17 @@ import {
   Plus,
   Loader2,
   Edit,
+  X,
 } from 'lucide-react'
 import './products.css'
 
 type SortField = 'name' | 'price' | 'stock' | 'created_at'
 type SortDirection = 'asc' | 'desc'
 
-type BarcodeDetectorConstructor = new (options: {
-  formats: string[]
-}) => {
-  detect(video: HTMLVideoElement): Promise<Array<{ rawValue: string }>>
-}
-
 function productInput(product: Product, is_active = product.is_active): ProductInput {
   return {
     name: product.name,
+    category: product.category,
     sku: product.sku,
     unit: product.unit,
     price: product.price,
@@ -51,7 +49,19 @@ function Products() {
   const notify = useNotice()
   const [searchParams, setSearchParams] = useSearchParams()
   const [search, setSearch] = useState(searchParams.get('search') ?? '')
-  const [status, setStatus] = useState(searchParams.get('status') ?? 'active')
+  const rawStatus = searchParams.get('status')
+  const status =
+    rawStatus === 'inactive' || rawStatus === 'low_stock' || rawStatus === 'all'
+      ? rawStatus
+      : 'active'
+  const rawCategory = searchParams.get('category') ?? ''
+  const category =
+    rawCategory === 'Food' ||
+    rawCategory === 'Beverages' ||
+    rawCategory === 'Hygiene' ||
+    rawCategory === 'Household & Cleaning'
+      ? rawCategory
+      : ''
   const [sortField, setSortField] = useState<SortField>('created_at')
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc')
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set())
@@ -61,12 +71,14 @@ function Products() {
   const [showFilters, setShowFilters] = useState(false)
   const [scanningBarcode, setScanningBarcode] = useState(false)
   const [openMenuId, setOpenMenuId] = useState<number | null>(null)
+  const [menuPosition, setMenuPosition] = useState<{ top: number; right: number; maxHeight: number } | null>(null)
   const [actionError, setActionError] = useState('')
   const page = Number(searchParams.get('page') ?? '1')
 
   const params = new URLSearchParams()
-  if (search) params.set('search', search)
-  if (status !== 'active') params.set('status', status)
+  if (search.trim()) params.set('search', search.trim())
+  params.set('status', status)
+  if (category) params.set('category', category)
   params.set('page', String(page))
 
   const query = useLedgerQuery<Page<Product>>(`/api/products?${params}`)
@@ -76,9 +88,8 @@ function Products() {
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       const target = event.target as HTMLElement
-      if (!target.closest('.action-menu')) setOpenMenuId(null)
-      if (!target.closest('#filter-panel') && !target.closest('.btn-secondary[aria-controls="filter-panel"]')) {
-        setShowFilters(false)
+      if (!target.closest('.action-menu') && !target.closest('.action-dropdown')) {
+        setOpenMenuId(null)
       }
     }
 
@@ -86,14 +97,15 @@ function Products() {
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
-  const updateFilter = useCallback((nextSearch: string, nextStatus: string, nextPage: number) => {
+  const updateFilter = useCallback((nextSearch: string, nextStatus: string, nextPage: number, nextCategory = category) => {
     setSelectedIds(new Set())
     const nextParams = new URLSearchParams()
-    if (nextSearch) nextParams.set('search', nextSearch)
-    if (nextStatus !== 'active') nextParams.set('status', nextStatus)
+    if (nextSearch.trim()) nextParams.set('search', nextSearch.trim())
+    nextParams.set('status', nextStatus)
+    if (nextCategory) nextParams.set('category', nextCategory)
     nextParams.set('page', String(nextPage))
     setSearchParams(nextParams, { replace: true })
-  }, [setSearchParams])
+  }, [category, setSearchParams])
 
   const handleSort = (field: SortField) => {
     if (sortField === field) {
@@ -196,42 +208,18 @@ function Products() {
     }
   }, [selectedIds, query.data?.data?.length])
 
-  const handleBarcodeScan = async () => {
-    if (!('BarcodeDetector' in window)) {
-      alert('Barcode scanning is not supported in this browser. Please use Chrome/Edge on Android or Safari on iOS.')
-      return
-    }
+  const handleBarcodeScan = () => {
     setScanningBarcode(true)
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
-      const video = document.createElement('video')
-      video.srcObject = stream
-      video.setAttribute('playsinline', 'true')
-      video.play()
-      await new Promise<void>((resolve, reject) => {
-        video.onloadeddata = () => resolve()
-        video.onerror = () => reject(new Error('Video load failed'))
-        setTimeout(() => reject(new Error('Timeout')), 5000)
-      })
-      const barcodeDetector = new (window as unknown as { BarcodeDetector: BarcodeDetectorConstructor }).BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39'] })
-      const barcodes = await barcodeDetector.detect(video)
-      stream.getTracks().forEach(track => track.stop())
-      if (barcodes.length > 0) {
-        const barcode = barcodes[0].rawValue
-        setSearch(barcode)
-        updateFilter(barcode, status, 1)
-      } else {
-        alert('No barcode detected. Try again.')
-      }
-    } catch (error) {
-      console.error('Barcode scan error:', error)
-      alert('Failed to scan barcode. Make sure you granted camera permission.')
-    } finally {
-      setScanningBarcode(false)
-    }
   }
 
-  const products = query.data?.data ?? []
+  const rawProducts = query.data?.data ?? []
+  const products = [...rawProducts].sort((a, b) => {
+    const dir = sortDirection === 'asc' ? 1 : -1
+    if (sortField === 'name') return a.name.localeCompare(b.name) * dir
+    if (sortField === 'price') return (Number(a.price) - Number(b.price)) * dir
+    if (sortField === 'stock') return (a.stock - b.stock) * dir
+    return (new Date(a.created_at).getTime() - new Date(b.created_at).getTime()) * dir
+  })
   const meta = query.data?.meta
 
   const getStockStatus = (product: Product) => {
@@ -266,17 +254,10 @@ function Products() {
             type="button"
             className="btn-icon"
             onClick={handleBarcodeScan}
-            disabled={scanningBarcode}
             title="Scan barcode to find product"
             aria-label="Scan barcode"
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault()
-                handleBarcodeScan()
-              }
-            }}
           >
-            {scanningBarcode ? <Loader2 size={18} className="spin" /> : <Barcode size={18} />}
+            <Barcode size={18} />
           </button>
           <Link to="/products/new" className="btn-primary">
             <Plus size={18} />
@@ -287,43 +268,35 @@ function Products() {
 
       {actionError && <div className="error-message" role="alert">{actionError}</div>}
       <div className="products-toolbar">
-        <label className="search-input-wrapper">
-          <Search size={18} aria-hidden="true" />
-          <input
-            type="search"
-            placeholder="Search products..."
-            value={search}
-            onChange={(event) => {
-              setSearch(event.target.value)
-              updateFilter(event.target.value, status, 1)
-            }}
-            aria-label="Search products"
-          />
-        </label>
-
-        <div className="toolbar-actions">
+        <div className="products-search-bar">
           <button
             type="button"
-            className={`btn-secondary ${showFilters ? 'active' : ''}`}
-            onClick={() => setShowFilters(!showFilters)}
+            className={`filter-icon-btn ${status !== 'active' || category !== '' ? 'active' : ''}`}
+            onClick={() => setShowFilters(true)}
+            title="Filters"
+            aria-label="Open filters"
             aria-expanded={showFilters}
-            aria-controls="filter-panel"
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault()
-                setShowFilters(!showFilters)
-              }
-              if (e.key === 'Escape') {
-                e.preventDefault()
-                setShowFilters(false)
-              }
-            }}
+            aria-controls="filter-modal"
           >
             <Filter size={18} />
-            <span>Filters</span>
           </button>
+          <label className="search-input-wrapper">
+            <Search size={18} aria-hidden="true" />
+            <input
+              type="search"
+              placeholder="Search products..."
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value)
+                updateFilter(event.target.value, status, 1)
+              }}
+              aria-label="Search products"
+            />
+          </label>
+        </div>
 
-          {selectedIds.size > 0 && (
+        {selectedIds.size > 0 && (
+          <div className="toolbar-actions">
             <div className="bulk-actions">
               <span>{selectedIds.size} selected</span>
               <select value={bulkAction} onChange={(e) => setBulkAction(e.target.value)} aria-label="Bulk action">
@@ -340,45 +313,125 @@ function Products() {
                 {archiving !== null ? 'Applying...' : 'Apply'}
               </button>
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {showFilters && (
-        <div id="filter-panel" className="filter-panel">
-          <div className="filter-group">
-            <label>Status</label>
-            <select value={status} onChange={(e) => {
-              setStatus(e.target.value)
-              updateFilter(search, e.target.value, 1)
-            }}>
-              <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
-              <option value="low_stock">Low stock</option>
-              <option value="all">All</option>
-            </select>
-          </div>
-          <div className="filter-group">
-            <label>Sort this page by</label>
-            <select value={sortField} onChange={(e) => {
-              setSortField(e.target.value as SortField)
-              updateFilter(search, status, 1)
-            }}>
-              <option value="name">Name</option>
-              <option value="price">Price</option>
-              <option value="stock">Stock</option>
-              <option value="created_at">Date Added</option>
-            </select>
-          </div>
-          <div className="filter-group">
-            <label>Order</label>
-            <select value={sortDirection} onChange={(e) => {
-              setSortDirection(e.target.value as SortDirection)
-              updateFilter(search, status, 1)
-            }}>
-              <option value="asc">Ascending</option>
-              <option value="desc">Descending</option>
-            </select>
+        <div
+          className="filter-modal-backdrop"
+          onClick={() => setShowFilters(false)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setShowFilters(false)
+          }}
+        >
+          <div
+            id="filter-modal"
+            className="filter-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="filter-modal-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="filter-modal-header">
+              <div className="filter-modal-title-wrap">
+                <Filter size={18} aria-hidden="true" />
+                <h2 id="filter-modal-title">Filter Products</h2>
+              </div>
+              <button
+                type="button"
+                className="filter-modal-close"
+                onClick={() => setShowFilters(false)}
+                aria-label="Close filters"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="filter-modal-body">
+              <div className="filter-group">
+                <label htmlFor="filter-status">Status</label>
+                <select
+                  id="filter-status"
+                  value={status}
+                  onChange={(e) => {
+                    updateFilter(search, e.target.value, 1)
+                  }}
+                >
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                  <option value="low_stock">Low stock</option>
+                  <option value="all">All</option>
+                </select>
+              </div>
+              <div className="filter-group">
+                <label htmlFor="filter-category">Category</label>
+                <select
+                  id="filter-category"
+                  value={category}
+                  onChange={(e) => {
+                    updateFilter(search, status, 1, e.target.value)
+                  }}
+                >
+                  <option value="">All categories</option>
+                  <option value="Food">Food</option>
+                  <option value="Beverages">Beverages</option>
+                  <option value="Hygiene">Hygiene</option>
+                  <option value="Household & Cleaning">Household &amp; Cleaning</option>
+                </select>
+              </div>
+              <div className="filter-group">
+                <label htmlFor="filter-sort">Sort</label>
+                <select
+                  id="filter-sort"
+                  value={sortField}
+                  onChange={(e) => {
+                    setSortField(e.target.value as SortField)
+                    updateFilter(search, status, 1)
+                  }}
+                >
+                  <option value="name">Name</option>
+                  <option value="price">Price</option>
+                  <option value="stock">Stock</option>
+                  <option value="created_at">Date Added</option>
+                </select>
+              </div>
+              <div className="filter-group">
+                <label htmlFor="filter-order">Order</label>
+                <select
+                  id="filter-order"
+                  value={sortDirection}
+                  onChange={(e) => {
+                    setSortDirection(e.target.value as SortDirection)
+                    updateFilter(search, status, 1)
+                  }}
+                >
+                  <option value="asc">Ascending</option>
+                  <option value="desc">Descending</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="filter-modal-footer">
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => {
+                  setSortField('created_at')
+                  setSortDirection('desc')
+                  updateFilter(search, 'active', 1, '')
+                }}
+              >
+                Reset
+              </button>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => setShowFilters(false)}
+              >
+                Done
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -454,6 +507,7 @@ function Products() {
                         )}
                         <div className="product-info">
                           <strong>{product.name}</strong>
+                          {product.category && <span className="product-sku">{product.category}</span>}
                           {product.description && <span className="product-desc">{product.description}</span>}
                           {product.sku && <span className="product-sku">SKU: {product.sku}</span>}
                         </div>
@@ -486,60 +540,87 @@ function Products() {
                             aria-haspopup="true"
                             aria-label={`Actions for ${product.name}`}
                             aria-controls={`dropdown-${product.id}`}
-                            onClick={() => setOpenMenuId((openId) => openId === product.id ? null : product.id)}
+                            onClick={(event) => {
+                              if (openMenuId === product.id) {
+                                setOpenMenuId(null)
+                                return
+                              }
+                              const rect = event.currentTarget.getBoundingClientRect()
+                              const spaceBelow = window.innerHeight - rect.bottom - 12
+                              const spaceAbove = rect.top - 12
+                              const openUp = spaceBelow < 160 && spaceAbove > spaceBelow
+                              const availableHeight = Math.max(120, Math.min(180, openUp ? spaceAbove : spaceBelow))
+                              setMenuPosition({
+                                top: openUp ? rect.top - availableHeight - 4 : rect.bottom + 4,
+                                right: Math.max(12, window.innerWidth - rect.right),
+                                maxHeight: availableHeight,
+                              })
+                              setOpenMenuId(product.id)
+                            }}
                             onKeyDown={(event) => {
                               if (event.key === 'Escape') setOpenMenuId(null)
                             }}
                           >
                             <MoreVertical size={18} />
                           </button>
-                          <div className="action-dropdown" id={`dropdown-${product.id}`} hidden={openMenuId !== product.id}>
-                            <Link to={`/products/${product.id}/edit`} className="dropdown-item">
-                              <Edit size={16} /> Edit
-                            </Link>
-                            <button
-                              type="button"
-                              className="dropdown-item"
-                              onClick={async () => {
-                                try {
-                                  await navigator.clipboard.writeText(String(product.id))
-                                  setOpenMenuId(null)
-                                  notify({ type: 'success', title: 'Product ID copied', message: product.id.toString() })
-                                } catch {
-                                  setActionError('Could not copy the product ID. Check your browser clipboard permissions.')
-                                }
+                          {openMenuId === product.id && menuPosition && createPortal(
+                            <div
+                              className="action-dropdown action-dropdown--portal"
+                              id={`dropdown-${product.id}`}
+                              style={{
+                                top: `${menuPosition.top}px`,
+                                right: `${menuPosition.right}px`,
+                                maxHeight: `${menuPosition.maxHeight}px`,
                               }}
-                              title="Copy product ID"
                             >
-                              <Copy size={16} /> Copy ID
-                            </button>
-                            <button
-                              type="button"
-                              className="dropdown-item"
-                              onClick={() => handleArchive(product)}
-                              disabled={archiving === product.id || archiving === -1}
-                            >
-                              {product.is_active ? (
-                                <>
-                                  <Archive size={16} />
-                                  Archive
-                                </>
-                              ) : (
-                                <>
-                                  <RotateCcw size={16} />
-                                  Activate
-                                </>
-                              )}
-                            </button>
-                            <button
-                              type="button"
-                              className="dropdown-item danger"
-                              onClick={() => handleDelete(product)}
-                              disabled={deleting === product.id}
-                            >
-                              <Trash2 size={16} /> Delete
-                            </button>
-                          </div>
+                              <Link to={`/products/${product.id}/edit`} className="dropdown-item" onClick={() => setOpenMenuId(null)}>
+                                <Edit size={16} /> Edit
+                              </Link>
+                              <button
+                                type="button"
+                                className="dropdown-item"
+                                onClick={async () => {
+                                  try {
+                                    await navigator.clipboard.writeText(String(product.id))
+                                    setOpenMenuId(null)
+                                    notify({ type: 'success', title: 'Product ID copied', message: product.id.toString() })
+                                  } catch {
+                                    setActionError('Could not copy the product ID. Check your browser clipboard permissions.')
+                                  }
+                                }}
+                                title="Copy product ID"
+                              >
+                                <Copy size={16} /> Copy ID
+                              </button>
+                              <button
+                                type="button"
+                                className="dropdown-item"
+                                onClick={() => handleArchive(product)}
+                                disabled={archiving === product.id || archiving === -1}
+                              >
+                                {product.is_active ? (
+                                  <>
+                                    <Archive size={16} />
+                                    Archive
+                                  </>
+                                ) : (
+                                  <>
+                                    <RotateCcw size={16} />
+                                    Activate
+                                  </>
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                className="dropdown-item danger"
+                                onClick={() => handleDelete(product)}
+                                disabled={deleting === product.id}
+                              >
+                                <Trash2 size={16} /> Delete
+                              </button>
+                            </div>,
+                            document.body,
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -570,6 +651,16 @@ function Products() {
           )}
         </>
       )}
+
+      <BarcodeScannerModal
+        open={scanningBarcode}
+        title="Scan Barcode to Find Product"
+        onClose={() => setScanningBarcode(false)}
+        onDetected={(barcode) => {
+          setSearch(barcode)
+          updateFilter(barcode, status, 1)
+        }}
+      />
     </div>
   )
 }

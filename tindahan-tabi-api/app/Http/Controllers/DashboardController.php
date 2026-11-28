@@ -24,7 +24,7 @@ class DashboardController extends Controller
         $end = $start->copy()->addDay();
         $paid = $request->user()->transactions()->where('type', TransactionType::Payment)
             ->where('created_at', '>=', $start)->where('created_at', '<', $end)->sum('amount');
-        $recent = $request->user()->transactions()->with('customer')->orderByDesc('id')->limit(8)->get();
+        $recent = $request->user()->transactions()->with(['customer', 'items'])->orderByDesc('id')->limit(8)->get();
         $topCustomers = $ledger->customers($request->user())
             ->whereNull('archived_at')
             ->orderByDesc('outstanding_balance')

@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['name', 'sku', 'unit', 'price', 'stock', 'low_stock_threshold', 'description', 'image_url', 'is_active'])]
+#[Fillable(['name', 'category', 'sku', 'unit', 'price', 'stock', 'low_stock_threshold', 'description', 'image_url', 'is_active'])]
 class Product extends Model
 {
     use HasFactory;

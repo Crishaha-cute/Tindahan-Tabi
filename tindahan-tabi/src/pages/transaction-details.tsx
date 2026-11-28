@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router-dom'
-import { Printer } from 'lucide-react'
+import { Package, Printer } from 'lucide-react'
 import { ErrorState, Skeleton } from '../components/ledger-ui'
 import { useLedgerQuery } from '../hooks/use-ledger-query'
 import type { Result, Transaction } from '../types/ledger'
@@ -56,11 +56,25 @@ export default function TransactionDetails() {
             <ul className="ledger-item-list">
               {entry.items.map((item) => (
                 <li key={item.id}>
-                  <div>
-                    <strong>{item.name}</strong>
-                    <p>
-                      {item.quantity} × {money(item.unit_price)}
-                    </p>
+                  <div className="ledger-item-row">
+                    {item.image_url ? (
+                      <img
+                        src={item.image_url}
+                        alt={item.name}
+                        className="ledger-item-thumb"
+                        loading="lazy"
+                      />
+                    ) : (
+                      <span className="ledger-item-thumb ledger-item-thumb--empty" aria-hidden="true">
+                        <Package size={18} />
+                      </span>
+                    )}
+                    <div>
+                      <strong>{item.name}</strong>
+                      <p>
+                        {item.quantity} × {money(item.unit_price)}
+                      </p>
+                    </div>
                   </div>
                   <strong>{money(item.subtotal)}</strong>
                 </li>

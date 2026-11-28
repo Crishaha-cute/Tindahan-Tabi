@@ -17,10 +17,21 @@ class TransactionResource extends JsonResource
             'credit_limit_override' => $this->credit_limit_override,
             'credit_limit_override_reason' => $this->credit_limit_override_reason,
             'created_at' => $this->created_at->toISOString(),
-            'items' => $this->whenLoaded('items', fn () => $this->items->map(fn ($item): array => [
-                'id' => $item->id, 'name' => $item->name, 'quantity' => $item->quantity,
-                'unit_price' => $item->unit_price, 'subtotal' => $item->subtotal,
-            ])),
+            'items' => $this->whenLoaded('items', fn () => $this->items->map(function ($item): array {
+                $imageUrl = $item->relationLoaded('product') ? $item->product?->image_url : null;
+                if (! $imageUrl && ! $item->product_id) {
+                    $imageUrl = \App\Models\Product::query()
+                        ->where('user_id', $this->user_id)
+                        ->where('name', $item->name)
+                        ->value('image_url');
+                }
+
+                return [
+                    'id' => $item->id, 'product_id' => $item->product_id, 'name' => $item->name, 'quantity' => $item->quantity,
+                    'unit_price' => $item->unit_price, 'subtotal' => $item->subtotal,
+                    'image_url' => $imageUrl,
+                ];
+            })),
         ];
     }
 }

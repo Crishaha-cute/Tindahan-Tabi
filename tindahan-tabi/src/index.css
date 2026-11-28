@@ -21,6 +21,12 @@
   text-rendering: optimizeLegibility;
 }
 
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
 body {
   min-width: 320px;
   min-height: 100vh;

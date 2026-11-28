@@ -38,6 +38,8 @@ export const saveCustomer = (data: CustomerInput, id?: string) =>
   )
 export const archiveCustomer = (id: number) =>
   write<Result<Customer>>('patch', `/api/customers/${id}/archive`)
+export const deleteCustomer = (id: number) =>
+  write<Result<{ message: string }>>('delete', `/api/customers/${id}`)
 export const recordTransaction = (data: TransactionInput) =>
   write<Result<Transaction>>('post', '/api/transactions', data)
 export const logout = () => write('post', '/api/logout')
@@ -99,6 +101,20 @@ export const getProfitLossReport = (params?: { start_date?: string; end_date?: s
   const query = searchParams.toString() ? `?${searchParams.toString()}` : ''
   return getLedgerData<{ data: ProfitLossReport }>(`/api/reports/profit-loss${query}`, new AbortController().signal)
 }
+
+export type ChatbotLink = {
+  label: string
+  to: string
+}
+
+export type ChatbotResponse = {
+  reply: string
+  links?: ChatbotLink[]
+  suggestions?: string[]
+}
+
+export const askChatbot = (message: string) =>
+  write<ChatbotResponse>('post', '/api/chatbot', { message })
 
 export type ApiProblem = {
   message: string

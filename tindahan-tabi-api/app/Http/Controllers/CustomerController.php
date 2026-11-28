@@ -17,6 +17,10 @@ class CustomerController extends Controller
         $data = $request->validate([
             'search' => ['nullable', 'string', 'max:255'],
             'status' => ['nullable', Rule::in(['active', 'archived', 'all'])],
+            'sort' => ['nullable', Rule::in(['name', 'balance', 'date'])],
+            'order' => ['nullable', Rule::in(['asc', 'desc'])],
+            'date_from' => ['nullable', 'date'],
+            'date_to' => ['nullable', 'date'],
             'page' => ['nullable', 'integer', 'min:1'],
         ]);
         $query = $ledger->customers($request->user());
@@ -30,8 +34,24 @@ class CustomerController extends Controller
             $term = '%'.$data['search'].'%';
             $query->where(fn ($q) => $q->where('name', 'like', $term)->orWhere('phone', 'like', $term));
         }
+        if (! empty($data['date_from'])) {
+            $query->whereDate('customers.created_at', '>=', $data['date_from']);
+        }
+        if (! empty($data['date_to'])) {
+            $query->whereDate('customers.created_at', '<=', $data['date_to']);
+        }
 
-        return CustomerResource::collection($query->orderBy('name')->orderBy('id')->paginate(20));
+        $sort = $data['sort'] ?? 'name';
+        $order = $data['order'] ?? 'asc';
+        if ($sort === 'balance') {
+            $query->orderBy('outstanding_balance', $order);
+        } elseif ($sort === 'date') {
+            $query->orderBy('customers.created_at', $order);
+        } else {
+            $query->orderBy('name', $order);
+        }
+
+        return CustomerResource::collection($query->orderBy('id')->paginate(20));
     }
 
     public function store(Request $request, Ledger $ledger): JsonResponse
@@ -63,6 +83,31 @@ class CustomerController extends Controller
         });
 
         return new CustomerResource($ledger->customers($request->user())->findOrFail($customer));
+    }
+
+    public function destroy(Request $request, string $customer): JsonResponse
+    {
+        DB::transaction(function () use ($request, $customer): void {
+            $record = $request->user()->customers()->whereKey($customer)->lockForUpdate()->firstOrFail();
+            $transactionIds = $record->transactions()->pluck('id');
+
+            if ($transactionIds->isNotEmpty()) {
+                DB::table('payment_allocations')
+                    ->whereIn('payment_id', $transactionIds)
+                    ->orWhereIn('utang_id', $transactionIds)
+                    ->delete();
+                DB::table('transaction_items')
+                    ->whereIn('transaction_id', $transactionIds)
+                    ->delete();
+                DB::table('transactions')
+                    ->whereIn('id', $transactionIds)
+                    ->delete();
+            }
+
+            $record->delete();
+        });
+
+        return response()->json(['data' => ['message' => 'Customer deleted.']]);
     }
 
     private function validated(Request $request): array

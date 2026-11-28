@@ -120,6 +120,77 @@ function Reports() {
     setActiveTab(tab)
   }
 
+  const escapeCsvCell = (value: string | number | null | undefined) => {
+    const str = String(value ?? '')
+    return /[",\n\r]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str
+  }
+
+  const canExport =
+    (activeTab === 'aging' && Boolean(agingData)) ||
+    (activeTab === 'collections' && Boolean(collectionsData)) ||
+    (activeTab === 'product-sales' && Boolean(productSalesData)) ||
+    (activeTab === 'profit-loss' && Boolean(profitLossData))
+
+  const handleExportCsv = () => {
+    let filename = 'tindahan-tabi-report.csv'
+    let rows: Array<Array<string | number | null | undefined>> = []
+
+    if (activeTab === 'aging' && agingData) {
+      filename = `utang-aging-${agingData.as_of}.csv`
+      rows = [
+        ['Customer', 'Phone', 'Current', '1-7 Days', '8-30 Days', '31-60 Days', '60+ Days', 'Total Outstanding'],
+        ...agingData.customers.map((c) => [
+          c.customer_name,
+          c.customer_phone ?? '',
+          c.current,
+          c.overdue_1_7,
+          c.overdue_8_30,
+          c.overdue_31_60,
+          c.overdue_60_plus,
+          c.total_outstanding,
+        ]),
+      ]
+    } else if (activeTab === 'collections' && collectionsData) {
+      filename = `collections-${collectionsData.period}-${collectionsData.date_range.start}-to-${collectionsData.date_range.end}.csv`
+      rows = [
+        ['Period', 'Transactions', 'Total Collected'],
+        ...collectionsData.series.map((s) => [s.period, s.transaction_count, s.total_amount]),
+        ['Grand Total', collectionsData.total_transactions, collectionsData.grand_total],
+      ]
+    } else if (activeTab === 'product-sales' && productSalesData) {
+      filename = `product-sales-${productSalesData.date_range.start}-to-${productSalesData.date_range.end}.csv`
+      rows = [
+        ['Product', 'Quantity Sold', 'Total Revenue', 'Average Unit Price', 'Transactions'],
+        ...productSalesData.products.map((p) => [
+          p.name,
+          p.total_quantity,
+          p.total_revenue,
+          p.avg_unit_price,
+          p.transaction_count,
+        ]),
+      ]
+    } else if (activeTab === 'profit-loss' && profitLossData) {
+      filename = `utang-payments-${profitLossData.date_range.start}-to-${profitLossData.date_range.end}.csv`
+      rows = [
+        ['Month', 'New Utang', 'Payments Collected', 'Net Change'],
+        ...profitLossData.monthly.map((m) => [m.month, m.utang, m.payments, m.net]),
+      ]
+    }
+
+    if (!rows.length) return
+
+    const csvContent = rows.map((row) => row.map(escapeCsvCell).join(',')).join('\r\n')
+    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = filename
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+  }
+
   const renderAgingReport = () => {
     if (!agingData) return null
     const { customers, totals, as_of } = agingData
@@ -381,7 +452,23 @@ function Reports() {
               <tbody>
                 {products.map((product, idx) => (
                   <tr key={idx}>
-                    <td>{product.name}</td>
+                    <td>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+                        {product.image_url ? (
+                          <img
+                            src={product.image_url}
+                            alt={product.name}
+                            style={{ width: '1.75rem', height: '1.75rem', borderRadius: '0.4rem', objectFit: 'cover', flexShrink: 0, border: '1px solid #dce2d8' }}
+                            loading="lazy"
+                          />
+                        ) : (
+                          <span style={{ width: '1.75rem', height: '1.75rem', borderRadius: '0.4rem', background: '#f0f3e9', display: 'grid', placeItems: 'center', flexShrink: 0, color: '#61756a' }} aria-hidden="true">
+                            <Package size={14} />
+                          </span>
+                        )}
+                        <span>{product.name}</span>
+                      </div>
+                    </td>
                     <td className="numeric">{product.total_quantity}</td>
                     <td className="numeric">{money(product.total_revenue)}</td>
                     <td className="numeric">{money(product.avg_unit_price)}</td>
@@ -593,13 +680,19 @@ function Reports() {
           </div>
 
           <div className="filters-actions">
-             <button className="export-btn" type="button" disabled title="Export not yet implemented">
+             <button
+               className="export-btn"
+               type="button"
+               onClick={handleExportCsv}
+               disabled={!canExport || loading}
+               title="Export current report as CSV"
+             >
                <Download size={16} />
-               <span>Export PDF</span>
+               <span>Export CSV</span>
              </button>
-             <button className="export-btn" type="button" onClick={() => window.print()} title="Print report">
+             <button className="export-btn" type="button" onClick={() => window.print()} title="Print or save as PDF">
                <Printer size={16} />
-               <span>Print</span>
+               <span>Print / PDF</span>
              </button>
           </div>
         </div>

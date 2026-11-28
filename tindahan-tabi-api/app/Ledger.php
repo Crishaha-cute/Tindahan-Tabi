@@ -48,14 +48,33 @@ class Ledger
             $items = [];
             $total = 0;
             foreach ($input['items'] ?? [] as $item) {
-                $subtotal = Money::cents((string) $item['unit_price']) * (int) $item['quantity'];
+                $quantity = (int) $item['quantity'];
+                $productId = isset($item['product_id']) ? (int) $item['product_id'] : null;
+                $unitPrice = (string) $item['unit_price'];
+                $name = (string) $item['name'];
+
+                if ($productId) {
+                    $product = $user->products()->whereKey($productId)->lockForUpdate()->firstOrFail();
+                    if ($product->stock < $quantity) {
+                        throw ValidationException::withMessages([
+                            'items' => "Not enough stock for {$product->name} ({$product->stock} {$product->unit} available).",
+                        ]);
+                    }
+                    $product->decrement('stock', $quantity);
+                    $name = $product->name;
+                    $unitPrice = (string) $product->price;
+                }
+
+                $subtotal = Money::cents($unitPrice) * $quantity;
                 $total += $subtotal;
                 if ($total > Money::MAX_CENTS) {
                     throw ValidationException::withMessages(['items' => 'The item total is too large.']);
                 }
                 $items[] = [
-                    'name' => $item['name'], 'quantity' => $item['quantity'],
-                    'unit_price' => Money::decimal(Money::cents((string) $item['unit_price'])),
+                    'product_id' => $productId,
+                    'name' => $name,
+                    'quantity' => $quantity,
+                    'unit_price' => Money::decimal(Money::cents($unitPrice)),
                     'subtotal' => Money::decimal($subtotal),
                 ];
             }
