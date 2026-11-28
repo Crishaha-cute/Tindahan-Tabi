@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Clock3, Plus, UsersRound, WalletCards } from 'lucide-react'
+import { CalendarDays, Clock3, Plus, UsersRound, WalletCards, HandCoins } from 'lucide-react'
 import AuthToast from '../components/auth-toast'
 import { useAuthUser } from '../components/auth-user-context'
 import {
@@ -50,7 +50,7 @@ function Dashboard() {
 
   const firstName = user.name.trim().split(/\s+/)[0] || 'Ka-tabi'
   const data = query.data?.data
-  const isNewStore =
+  const isNewLedger =
     data &&
     Number(data.total_outstanding) === 0 &&
     Number(data.payments_today) === 0 &&
@@ -68,16 +68,17 @@ function Dashboard() {
         />
       )}
 
-      {/* ── Dason page-title-box ── */}
-      <div className="d-page-title">
-        <h4 className="d-page-title__heading">{greeting()}, {firstName}!</h4>
-        <div className="d-page-title__right">
-          <ol className="d-breadcrumb">
-            <li><Link to="/dashboard">Dashboard</Link></li>
-            <li className="d-breadcrumb--active">{dashboardDate()}</li>
-          </ol>
+      <header className="ledger-page-heading dashboard-heading">
+        <div>
+          <p className="dashboard__eyebrow">Dashboard</p>
+          <h1>{greeting()}, {firstName}!</h1>
+          <p>Here’s what’s happening with your store today.</p>
         </div>
-      </div>
+        <span className="dashboard-heading__date">
+          <CalendarDays size={16} aria-hidden="true" />
+          {dashboardDate()}
+        </span>
+      </header>
 
       {query.loading ? (
         <DashboardSkeleton />
@@ -89,11 +90,10 @@ function Dashboard() {
         </section>
       ) : data ? (
         <>
-          {/* ── Dason row of 4 stat cards ── */}
           <div className="d-row d-row--stats">
-            <StatCard label="Total Utang" value={money(data.total_outstanding)} icon={WalletCards} tone="green" />
-            <StatCard label="Payments Ngayong Araw" value={money(data.payments_today)} icon={WalletCards} tone="lime" />
-            <StatCard label="Customers with Balance" value={data.customers_with_balance} icon={UsersRound} tone="blue" />
+            <StatCard label="Outstanding Utang" value={money(data.total_outstanding)} icon={WalletCards} tone="green" detail="Still to collect" />
+            <StatCard label="Payments Today" value={money(data.payments_today)} icon={HandCoins} tone="lime" detail="Collected today" />
+            <StatCard label="Customers with Balance" value={data.customers_with_balance} icon={UsersRound} tone="blue" detail="Have an open balance" />
             <StatCard
               label="Overdue Amount"
               value={money(data.overdue_amount)}
@@ -103,12 +103,12 @@ function Dashboard() {
             />
           </div>
 
-          {isNewStore && (
+          {isNewLedger && (
             <section className="dashboard-onboarding">
               <span aria-hidden="true"><UsersRound size={22} /></span>
               <div>
-                <h2>Start by adding your first customer.</h2>
-                <p>Set up a customer before recording their first utang.</p>
+                <h2>Your ledger is ready when you are.</h2>
+                <p>Add a customer, then record their first utang or payment.</p>
               </div>
               <Link className="ledger-button" to="/customers/new">
                 <Plus size={18} aria-hidden="true" /> Add Customer
@@ -118,15 +118,11 @@ function Dashboard() {
 
           <QuickActions />
 
-          {/* ── Dason two-column content area ── */}
           <div className="d-row d-row--content">
-            {/* left col – 8/12 */}
             <div className="d-col-main">
               <TransactionTrend data={data.trend} />
               <RecentTransactions data={data.recent_transactions} />
             </div>
-
-            {/* right col – 4/12 */}
             <div className="d-col-side">
               <TopCustomers data={data.top_customers} />
               <Reminders data={data.reminders} />

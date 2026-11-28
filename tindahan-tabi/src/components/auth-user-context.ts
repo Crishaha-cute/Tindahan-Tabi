@@ -5,6 +5,9 @@ export type AuthUser = {
   name: string
   email: string
   avatar?: string | null
+  store_name?: string | null
+  store_phone?: string | null
+  store_address?: string | null
 }
 
 export const AuthUserContext = createContext<AuthUser | null>(null)

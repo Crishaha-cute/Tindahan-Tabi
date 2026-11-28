@@ -186,6 +186,49 @@ class LedgerTest extends TestCase
         $this->assertSame($user->id, Customer::findOrFail($id)->user_id);
     }
 
+    public function test_customer_credit_limit_prevents_overage_and_records_authorized_exception(): void
+    {
+        $customer = Customer::factory()->create();
+        $this->actingAs($customer->user);
+
+        $this->patchJson("/api/customers/$customer->id", [
+            'name' => $customer->name,
+            'credit_limit' => '100.00',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.credit_limit', '100.00')
+            ->assertJsonPath('data.available_credit', '100.00');
+
+        $this->postJson('/api/transactions', $this->entry($customer->id, 'UTANG', '85.00'))
+            ->assertCreated();
+        $this->getJson("/api/customers/$customer->id")
+            ->assertJsonPath('data.outstanding_balance', '85.00')
+            ->assertJsonPath('data.available_credit', '15.00');
+
+        $this->postJson('/api/transactions', $this->entry($customer->id, 'UTANG', '20.00'))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('credit_limit_override');
+
+        $exception = $this->entry($customer->id, 'UTANG', '20.00');
+        $this->postJson('/api/transactions', [
+            ...$exception,
+            'credit_limit_override' => true,
+            'credit_limit_override_reason' => 'Approved for a long-time customer',
+        ])
+            ->assertCreated()
+            ->assertJsonPath('data.credit_limit_override', true)
+            ->assertJsonPath('data.credit_limit_override_reason', 'Approved for a long-time customer');
+
+        $this->getJson("/api/customers/$customer->id")
+            ->assertJsonPath('data.outstanding_balance', '105.00')
+            ->assertJsonPath('data.available_credit', '0.00');
+
+        $this->postJson('/api/transactions', $this->entry($customer->id, 'PAYMENT', '105.00'))
+            ->assertCreated();
+        $this->getJson("/api/customers/$customer->id")
+            ->assertJsonPath('data.available_credit', '100.00');
+    }
+
     private function entry(int $customer, string $type, string $amount): array
     {
         return ['customer_id' => $customer, 'type' => $type, 'amount' => $amount, 'request_id' => (string) Str::uuid()];

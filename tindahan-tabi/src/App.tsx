@@ -19,6 +19,8 @@ import Reports from './pages/reports'
 import Splash from './pages/splash'
 import Terms from './pages/terms'
 import Welcome from './pages/welcome'
+import Settings from './pages/settings'
+import './design-system.css'
 
 function App() {
   return (
@@ -71,6 +73,7 @@ function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password/:token" element={<ForgotPassword />} />
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/terms" element={<Terms />} />
         <Route element={<ProtectedRoute />}>
@@ -94,6 +97,7 @@ function App() {
             <Route path="/products/new" element={<ProductForm />} />
             <Route path="/products/:id/edit" element={<ProductForm />} />
             <Route path="/reports" element={<Reports />} />
+            <Route path="/settings" element={<Settings />} />
           </Route>
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
   ArrowDownRight,
@@ -30,17 +30,19 @@ import './reports.css'
 
 type ReportTab = 'aging' | 'collections' | 'product-sales' | 'profit-loss'
 
-// Default dates computed once at module load
 const defaultStartDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
 const defaultEndDate = new Date().toISOString().split('T')[0]
 const defaultAsOfDate = new Date().toISOString().split('T')[0]
+const reportTabs: ReportTab[] = ['aging', 'collections', 'product-sales', 'profit-loss']
+const reportPeriods = ['daily', 'weekly', 'monthly'] as const
 
 function Reports() {
   const [searchParams, setSearchParams] = useSearchParams()
 
-  // Initialize state from URL params (lazy initialization)
   const [activeTab, setActiveTab] = useState<ReportTab>(() =>
-    (searchParams.get('tab') as ReportTab) ?? 'aging'
+    reportTabs.includes(searchParams.get('tab') as ReportTab)
+      ? searchParams.get('tab') as ReportTab
+      : 'aging'
   )
   const [startDate, setStartDate] = useState(() =>
     searchParams.get('start_date') ?? defaultStartDate
@@ -49,14 +51,17 @@ function Reports() {
     searchParams.get('end_date') ?? defaultEndDate
   )
   const [period, setPeriod] = useState<'daily' | 'weekly' | 'monthly'>(() =>
-    (searchParams.get('period') as 'daily' | 'weekly' | 'monthly') ?? 'daily'
+    reportPeriods.includes(searchParams.get('period') as typeof reportPeriods[number])
+      ? searchParams.get('period') as typeof reportPeriods[number]
+      : 'daily'
   )
   const [asOfDate, setAsOfDate] = useState(() =>
     searchParams.get('as_of') ?? defaultAsOfDate
   )
-  const [limit, setLimit] = useState(() =>
-    Number(searchParams.get('limit') ?? '20')
-  )
+  const [limit, setLimit] = useState(() => {
+    const value = Number(searchParams.get('limit') ?? '20')
+    return Number.isInteger(value) ? Math.min(100, Math.max(1, value)) : 20
+  })
 
   const [agingData, setAgingData] = useState<AgingReport | null>(null)
   const [collectionsData, setCollectionsData] = useState<CollectionsReport | null>(null)
@@ -66,8 +71,7 @@ function Reports() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  // Update URL when filters change
-  const updateParams = useCallback(() => {
+  useEffect(() => {
     const params = new URLSearchParams()
     params.set('tab', activeTab)
     if (startDate) params.set('start_date', startDate)
@@ -75,10 +79,11 @@ function Reports() {
     if (period) params.set('period', period)
     if (asOfDate) params.set('as_of', asOfDate)
     if (limit) params.set('limit', String(limit))
-    setSearchParams(params, { replace: true })
-  }, [activeTab, startDate, endDate, period, asOfDate, limit, setSearchParams])
+    if (params.toString() !== searchParams.toString()) {
+      setSearchParams(params, { replace: true })
+    }
+  }, [activeTab, startDate, endDate, period, asOfDate, limit, searchParams, setSearchParams])
 
-  // Fetch data when parameters change
   useEffect(() => {
     let cancelled = false
 
@@ -113,11 +118,6 @@ function Reports() {
 
   const handleTabChange = (tab: ReportTab) => {
     setActiveTab(tab)
-    updateParams()
-  }
-
-  const handleFilterChange = () => {
-    updateParams()
   }
 
   const renderAgingReport = () => {
@@ -340,7 +340,7 @@ function Reports() {
         <div className="sales-summary">
           <div className="summary-card total">
             <div className="card-header">
-              <span className="summary-label">Total Revenue</span>
+              <span className="summary-label">Revenue shown</span>
               <TrendingUp size={16} className="card-icon" />
             </div>
             <span className="summary-value">{money(summary.total_revenue)}</span>
@@ -403,9 +403,10 @@ function Reports() {
     return (
       <div className="report-content">
         <div className="report-header-row">
-          <h3><LayoutGrid size={20} /> Profit & Loss Summary</h3>
+          <h3><LayoutGrid size={20} /> Utang &amp; Payment Summary</h3>
           <span className="report-period">{date_range.start} to {date_range.end}</span>
         </div>
+        <p className="report-note">This compares ledger entries; it is not a profit calculation. Product costs and store expenses are not included.</p>
 
         <div className="pnl-summary">
           <div className="summary-card">
@@ -445,7 +446,7 @@ function Reports() {
           </div>
           <div className="summary-card net">
             <div className="card-header">
-              <span className="summary-label">Net Position</span>
+              <span className="summary-label">Payments minus utang</span>
               {Number(summary.net_position) >= 0 ? (
                 <ArrowUpRight size={16} className="card-icon positive" />
               ) : (
@@ -501,7 +502,7 @@ function Reports() {
       { id: 'aging', label: 'Utang Aging', icon: Clock },
       { id: 'collections', label: 'Collections', icon: TrendingUp },
       { id: 'product-sales', label: 'Product Sales', icon: Package },
-      { id: 'profit-loss', label: 'Profit & Loss', icon: LayoutGrid },
+      { id: 'profit-loss', label: 'Utang & Payments', icon: LayoutGrid },
     ]
 
     return (
@@ -533,7 +534,7 @@ function Reports() {
                   id="as-of"
                   type="date"
                   value={asOfDate}
-                  onChange={(e) => { setAsOfDate(e.target.value); handleFilterChange() }}
+                  onChange={(e) => setAsOfDate(e.target.value)}
                 />
               </div>
             )}
@@ -546,7 +547,7 @@ function Reports() {
                     id="start-date"
                     type="date"
                     value={startDate}
-                    onChange={(e) => { setStartDate(e.target.value); handleFilterChange() }}
+                    onChange={(e) => setStartDate(e.target.value)}
                   />
                 </div>
                 <div className="filter-group">
@@ -555,7 +556,7 @@ function Reports() {
                     id="end-date"
                     type="date"
                     value={endDate}
-                    onChange={(e) => { setEndDate(e.target.value); handleFilterChange() }}
+                    onChange={(e) => setEndDate(e.target.value)}
                   />
                 </div>
               </>
@@ -567,7 +568,7 @@ function Reports() {
                 <select
                   id="period"
                   value={period}
-                  onChange={(e) => { setPeriod(e.target.value as 'daily' | 'weekly' | 'monthly'); handleFilterChange() }}
+                  onChange={(e) => setPeriod(e.target.value as 'daily' | 'weekly' | 'monthly')}
                 >
                   <option value="daily">Daily</option>
                   <option value="weekly">Weekly</option>
@@ -585,7 +586,7 @@ function Reports() {
                   min="1"
                   max="100"
                   value={limit}
-                  onChange={(e) => { setLimit(Number(e.target.value)); handleFilterChange() }}
+                  onChange={(e) => setLimit(Math.min(100, Math.max(1, Number(e.target.value) || 1)))}
                 />
               </div>
             )}
@@ -608,20 +609,26 @@ function Reports() {
 
   if (loading && !agingData && !collectionsData && !productSalesData && !profitLossData) {
     return (
-      <main className="reports-page">
-        <header className="d-page-title"><h1>Reports</h1></header>
+      <div className="reports-page">
+        <header className="ledger-page-heading">
+          <div><p className="dashboard__eyebrow">Store insights</p><h1>Reports</h1></div>
+        </header>
         <div className="loading-state">
           <div className="spinner"></div>
           <p>Analyzing your store data...</p>
         </div>
-      </main>
+      </div>
     )
   }
 
   return (
-    <main className="reports-page">
-      <header className="d-page-title">
-        <h1>Reports</h1>
+    <div className="reports-page">
+      <header className="ledger-page-heading">
+        <div>
+          <p className="dashboard__eyebrow">Store insights</p>
+          <h1>Reports</h1>
+          <p>Review balances, collections and recorded product sales.</p>
+        </div>
       </header>
 
       {error && <div className="error-message" role="alert">{error}</div>}
@@ -635,7 +642,7 @@ function Reports() {
         {activeTab === 'product-sales' && renderProductSalesReport()}
         {activeTab === 'profit-loss' && renderProfitLossReport()}
       </div>
-    </main>
+    </div>
   )
 }
 

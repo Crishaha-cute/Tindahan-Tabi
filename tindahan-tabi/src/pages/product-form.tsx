@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent, useRef, useCallback } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import api from '../api/axios'
-import { apiProblem, saveProduct, archiveProduct } from '../api/ledger'
+import { apiProblem, saveProduct } from '../api/ledger'
 import type { Product, ProductInput, Result } from '../types/ledger'
 import {
   Image,
@@ -17,6 +17,12 @@ import {
   Archive,
 } from 'lucide-react'
 import './product-form.css'
+
+type BarcodeDetectorConstructor = new (options: {
+  formats: string[]
+}) => {
+  detect(video: HTMLVideoElement): Promise<Array<{ rawValue: string }>>
+}
 
 function ProductForm() {
   const navigate = useNavigate()
@@ -179,7 +185,7 @@ function ProductForm() {
     if (!window.confirm(`${action.charAt(0).toUpperCase() + action.slice(1)} this product?`)) return
     setArchiving(true)
     try {
-      await archiveProduct(String(id))
+      await saveProduct({ ...formData, is_active: !formData.is_active }, id)
       navigate('/products', { replace: true })
     } catch (error) {
       setSubmitError(apiProblem(error).message)
@@ -199,7 +205,7 @@ function ProductForm() {
       video.srcObject = stream
       video.setAttribute('playsinline', 'true')
       await video.play()
-      const barcodeDetector = new (window as any).BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39'] })
+      const barcodeDetector = new (window as unknown as { BarcodeDetector: BarcodeDetectorConstructor }).BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39'] })
       const barcodes = await barcodeDetector.detect(video)
       stream.getTracks().forEach(track => track.stop())
       if (barcodes.length > 0) {
@@ -214,11 +220,16 @@ function ProductForm() {
   }
 
   const handleDuplicate = async () => {
-    if (!id) return
+    if (!id || !originalData) return
     setSubmitting(true)
     try {
-      const { data } = await api.post<Result<Product>>(`/api/products/${id}/duplicate`)
-      navigate(`/products/${data.data.id}/edit`, { replace: true })
+      const result = await saveProduct({
+        ...formData,
+        name: `${formData.name.slice(0, 249)} (copy)`,
+        sku: '',
+        is_active: true,
+      })
+      navigate(`/products/${result.data.id}/edit`, { replace: true })
     } catch (error) {
       setSubmitError(apiProblem(error).message)
     } finally {
@@ -237,8 +248,8 @@ function ProductForm() {
   }, [errors])
 
   return (
-    <main className="product-form-page">
-      <div className="d-page-title">
+    <div className="product-form-page">
+      <div className="ledger-page-heading product-page-heading">
         <Link to="/products" className="d-page-title__back">Back</Link>
         <div className="d-page-title__content">
           <h1>{isEditing ? 'Edit Product' : 'Add Product'}</h1>
@@ -255,6 +266,7 @@ function ProductForm() {
                 aria-expanded={showActions}
                 aria-haspopup="true"
                 onClick={() => setShowActions(!showActions)}
+                disabled={!originalData || submitting}
                 aria-label="More actions"
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
@@ -269,7 +281,7 @@ function ProductForm() {
               >
                 <MoreVertical size={18} />
               </button>
-              <div className="action-dropdown" role="menu" id="action-dropdown">
+              <div className="action-dropdown" role="menu" id="action-dropdown" hidden={!showActions}>
                 <button
                   type="button"
                   className="dropdown-item"
@@ -549,7 +561,7 @@ function ProductForm() {
                 />
               </label>
               {errors.image_url && <p className="field-error" role="alert">{errors.image_url}</p>}
-              {imageFile && <p className="field-hint">Using uploaded file (will be uploaded on save)</p>}
+              {imageFile && <p className="field-hint">This is a local preview only; uploaded files are not saved yet. Add an image URL to keep an image on the product.</p>}
             </div>
           </div>
 
@@ -586,7 +598,7 @@ function ProductForm() {
           </button>
         </div>
       </form>
-    </main>
+    </div>
   )
 }
 

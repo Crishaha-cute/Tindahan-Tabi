@@ -112,6 +112,14 @@ export default function CustomerDetails() {
             <dd className="ledger-preserve">
               {customer.notes || 'No notes yet.'}
             </dd>
+            <dt>Credit limit</dt>
+            <dd>{customer.credit_limit ? money(customer.credit_limit) : 'No limit set'}</dd>
+            {customer.credit_limit && (
+              <>
+                <dt>Available credit</dt>
+                <dd>{money(customer.available_credit ?? '0')}</dd>
+              </>
+            )}
           </dl>
           {!customer.archived_at && (
             <button
@@ -122,6 +130,18 @@ export default function CustomerDetails() {
             </button>
           )}
         </section>
+      </div>
+      <div className="ledger-metrics customer-summary" aria-label="Customer ledger summary">
+        <article className="ledger-card ledger-metric">
+          <h2>Overdue</h2>
+          <strong>{money(customer.overdue_amount)}</strong>
+          <p>Based on recorded due dates</p>
+        </article>
+        <article className="ledger-card ledger-metric">
+          <h2>Ledger entries</h2>
+          <strong>{history.data?.meta.total ?? '—'}</strong>
+          <p>Utang and payments recorded</p>
+        </article>
       </div>
       <section className="ledger-section">
         <h2>Transaction History</h2>

@@ -31,12 +31,6 @@ import {
 
 type IconComponent = typeof WalletCards
 
-/* ───────────────────────────────────────────────
-   Dason-style stat card
-   Pattern: .card.card-h-100 > .card-body > d-flex
-   Left: label → big value → badge row
-   Right: icon donut placeholder
-   ─────────────────────────────────────────────── */
 export function StatCard({
   label,
   value,
@@ -51,7 +45,7 @@ export function StatCard({
   detail?: string
 }) {
   return (
-    <div className="d-card d-card--full">
+    <div className={`d-card d-card--full dashboard-stat dashboard-stat--${tone}`}>
       <div className="d-card__body">
         <div className="d-stat">
           <div className="d-stat__text">
@@ -72,9 +66,6 @@ export function StatCard({
   )
 }
 
-/* ───────────────────────────────────────────────
-   Quick actions – horizontal card strip
-   ─────────────────────────────────────────────── */
 const actions = [
   { label: 'Add Utang', to: '/utang/new', icon: FilePlus2, tone: 'primary' },
   { label: 'Record Payment', to: '/payments/new', icon: HandCoins, tone: 'green' },
@@ -110,9 +101,6 @@ export function QuickActions() {
   )
 }
 
-/* ───────────────────────────────────────────────
-   Dason card-header + card-body wrapper
-   ─────────────────────────────────────────────── */
 function CardHeader({
   id,
   title,
@@ -146,13 +134,13 @@ function EmptyPanel({ icon: Icon, children }: { icon: IconComponent; children: R
   )
 }
 
-/* ───────────────────────────────────────────────
-   Transaction trend – Dason "Market Overview" card
-   ─────────────────────────────────────────────── */
 export function TransactionTrend({ data }: { data?: DashboardTrendPoint[] }) {
   const max = Math.max(
     0,
     ...(data ?? []).flatMap((point) => [Number(point.utang), Number(point.payments)]),
+  )
+  const hasActivity = (data ?? []).some(
+    (point) => Number(point.utang) > 0 || Number(point.payments) > 0,
   )
 
   return (
@@ -160,40 +148,43 @@ export function TransactionTrend({ data }: { data?: DashboardTrendPoint[] }) {
       <CardHeader id="trend-title" title="Utang & Payments Trend">
         <span className="d-card__filter">
           <CalendarDays size={14} aria-hidden="true" />
-          Last 7 Days
+          Last 7 days
         </span>
       </CardHeader>
       <div className="d-card__body">
-        {!data?.length ? (
-          <EmptyPanel icon={BarChart3}>No transaction trend data yet.</EmptyPanel>
+        {!hasActivity ? (
+          <EmptyPanel icon={BarChart3}>No utang or payments were recorded in the last 7 days.</EmptyPanel>
         ) : (
           <>
-            <div
-              className="d-chart"
-              role="img"
-              aria-label="Grouped bar chart comparing utang and payments for the last seven days"
-            >
-              {data.map((point) => {
-                const utang = Number(point.utang)
-                const payments = Number(point.payments)
-                const utangStyle = {
-                  '--bar-height': `${max ? Math.max((utang / max) * 100, utang ? 4 : 0) : 0}%`,
-                } as CSSProperties
-                const paymentStyle = {
-                  '--bar-height': `${max ? Math.max((payments / max) * 100, payments ? 4 : 0) : 0}%`,
-                } as CSSProperties
-                return (
-                  <div className="d-chart__col" key={point.date}>
-                    <div className="d-chart__bars">
-                      <span className="d-chart__bar d-chart__bar--utang" style={utangStyle} title={`Utang ${money(utang)}`} />
-                      <span className="d-chart__bar d-chart__bar--payment" style={paymentStyle} title={`Payments ${money(payments)}`} />
+            <div className="d-chart-layout">
+              <div className="d-chart-scale" aria-hidden="true">
+                <span>{money(max)}</span>
+                <span>{money(0)}</span>
+              </div>
+              <div className="d-chart" role="img" aria-label="Daily utang and payment totals for the last seven days. Hover or focus a day to see its amounts.">
+                {data?.map((point) => {
+                  const utang = Number(point.utang)
+                  const payments = Number(point.payments)
+                  const dateLabel = new Intl.DateTimeFormat('en-PH', { month: 'short', day: 'numeric' }).format(new Date(`${point.date}T00:00:00`))
+                  const utangStyle = {
+                    '--bar-height': `${max ? Math.max((utang / max) * 100, utang ? 4 : 0) : 0}%`,
+                  } as CSSProperties
+                  const paymentStyle = {
+                    '--bar-height': `${max ? Math.max((payments / max) * 100, payments ? 4 : 0) : 0}%`,
+                  } as CSSProperties
+                  return (
+                    <div className="d-chart__col" key={point.date} title={`${dateLabel}: Utang ${money(utang)}; payments ${money(payments)}`} tabIndex={0}>
+                      <div className="d-chart__bars">
+                        <span className="d-chart__bar d-chart__bar--utang" style={utangStyle} />
+                        <span className="d-chart__bar d-chart__bar--payment" style={paymentStyle} />
+                      </div>
+                      <span>{dateLabel}</span>
                     </div>
-                    <span>{new Intl.DateTimeFormat('en-PH', { month: 'short', day: 'numeric' }).format(new Date(`${point.date}T00:00:00`))}</span>
-                  </div>
-                )
-              })}
+                  )
+                })}
+              </div>
             </div>
-            <div className="d-chart__legend" aria-hidden="true">
+            <div className="d-chart__legend" aria-label="Chart legend">
               <span><i className="is-utang" /> Utang</span>
               <span><i className="is-payment" /> Payments</span>
             </div>
@@ -204,9 +195,6 @@ export function TransactionTrend({ data }: { data?: DashboardTrendPoint[] }) {
   )
 }
 
-/* ───────────────────────────────────────────────
-   Top customers – Dason "Customer List" card
-   ─────────────────────────────────────────────── */
 export function TopCustomers({ data }: { data?: DashboardCustomer[] }) {
   return (
     <div className="d-card" aria-labelledby="top-customers-title">
@@ -221,7 +209,7 @@ export function TopCustomers({ data }: { data?: DashboardCustomer[] }) {
                 <span className={`d-avatar d-avatar--${(index % 4) + 1}`}>{initials(customer.name)}</span>
                 <div className="d-customer__info">
                   <h5>{customer.name}</h5>
-                  <span>Balance</span>
+                  <span className="ledger-badge ledger-badge--due">Balance due</span>
                 </div>
                 <strong className="d-customer__amount">{money(customer.outstanding_balance)}</strong>
               </Link>
@@ -233,9 +221,6 @@ export function TopCustomers({ data }: { data?: DashboardCustomer[] }) {
   )
 }
 
-/* ───────────────────────────────────────────────
-   Reminders card
-   ─────────────────────────────────────────────── */
 export function Reminders({ data }: { data?: DashboardReminder[] }) {
   return (
     <div className="d-card" aria-labelledby="reminders-title">
@@ -251,7 +236,7 @@ export function Reminders({ data }: { data?: DashboardReminder[] }) {
                   <span className="d-reminder__icon" aria-hidden="true"><AlertCircle size={18} /></span>
                   <span className="d-reminder__copy">
                     <strong>{reminder.customer_name}</strong>
-                    <small>Due: {calendarDate(reminder.due_date)}</small>
+                    <small>Overdue · due {calendarDate(reminder.due_date)}</small>
                   </span>
                   <b className="d-reminder__amount">{money(reminder.amount)}</b>
                 </Link>
@@ -264,9 +249,6 @@ export function Reminders({ data }: { data?: DashboardReminder[] }) {
   )
 }
 
-/* ───────────────────────────────────────────────
-   Recent transactions – Dason "Selling Products" table card
-   ─────────────────────────────────────────────── */
 export function RecentTransactions({ data }: { data: Transaction[] }) {
   return (
     <div className="d-card" aria-labelledby="recent-title">
@@ -321,13 +303,10 @@ export function RecentTransactions({ data }: { data: Transaction[] }) {
   )
 }
 
-/* ───────────────────────────────────────────────
-   Low stock items card
-   ─────────────────────────────────────────────── */
 export function LowStock({ data }: { data?: LowStockProduct[] }) {
   return (
     <div className="d-card" aria-labelledby="stock-title">
-      <CardHeader id="stock-title" title="Low Stock Items" />
+      <CardHeader id="stock-title" title="Low Stock Items" to="/products" />
       <div className="d-card__body">
         {!data?.length ? (
           <EmptyPanel icon={Package}>Inventory data is not available yet.</EmptyPanel>
@@ -350,9 +329,6 @@ export function LowStock({ data }: { data?: LowStockProduct[] }) {
   )
 }
 
-/* ───────────────────────────────────────────────
-   Loading skeleton
-   ─────────────────────────────────────────────── */
 export function DashboardSkeleton() {
   return (
     <div className="d-loading" role="status" aria-label="Loading your dashboard">

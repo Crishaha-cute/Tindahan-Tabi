@@ -72,6 +72,7 @@ class CustomerController extends Controller
             'phone' => ['nullable', 'string', 'max:40'],
             'address' => ['nullable', 'string', 'max:500'],
             'notes' => ['nullable', 'string', 'max:5000'],
+            'credit_limit' => ['nullable', 'regex:/^\d{1,10}(\.\d{1,2})?$/', 'numeric', 'max:9999999999.99'],
         ]);
     }
 }

@@ -10,7 +10,7 @@ import {
 } from '../components/ledger-ui'
 import { useDebounced, useLedgerQuery } from '../hooks/use-ledger-query'
 import type { Customer, Page } from '../types/ledger'
-import { money } from '../utils/format'
+import { dateTime, initials, money } from '../utils/format'
 
 export default function Customers() {
   const [search, setSearch] = useState('')
@@ -94,7 +94,7 @@ export default function Customers() {
                 </Link>
               </EmptyState>
             ) : (
-              <ul className="ledger-list">
+              <ul className="ledger-list customer-list">
                 {query.data.data.map((customer) => (
                   <li key={customer.id}>
                     <Link
@@ -102,15 +102,16 @@ export default function Customers() {
                       to={`/customers/${customer.id}`}
                     >
                       <span className="ledger-avatar" aria-hidden="true">
-                        {customer.name.slice(0, 1).toUpperCase()}
+                        {initials(customer.name)}
                       </span>
                       <div className="ledger-row-copy">
                         <strong>{customer.name}</strong>
-                        {customer.phone && <span>{customer.phone}</span>}
+                        <span>{customer.phone || 'No phone number'}</span>
+                        <span className="customer-added">Added {dateTime(customer.created_at)}</span>
                         <CustomerStatus customer={customer} />
                       </div>
                       <div className="ledger-balance-small">
-                        <span>Balance</span>
+                        <span>Outstanding</span>
                         <strong>{money(customer.outstanding_balance)}</strong>
                       </div>
                       <ChevronRight size={16} aria-hidden="true" />

@@ -4,6 +4,8 @@ export type Customer = {
   phone: string | null
   address: string | null
   notes: string | null
+  credit_limit: string | null
+  available_credit: string | null
   archived_at: string | null
   outstanding_balance: string
   overdue_amount: string
@@ -28,6 +30,8 @@ export type Transaction = {
   notes: string | null
   created_at: string
   items?: TransactionItem[]
+  credit_limit_override: boolean
+  credit_limit_override_reason: string | null
 }
 export type Page<T> = {
   data: T[]
@@ -103,14 +107,22 @@ export type CustomerInput = {
   phone: string
   address: string
   notes: string
+  credit_limit: string
 }
 export type TransactionInput = {
   customer_id: number
   type: TransactionType
-  amount: string
+  amount?: string
   request_id: string
   notes: string
   due_date?: string | null
+  credit_limit_override?: boolean
+  credit_limit_override_reason?: string
+  items?: {
+    name: string
+    quantity: number
+    unit_price: string
+  }[]
 }
 
 // Reports Types

@@ -16,6 +16,7 @@ function CustomerForm({ customer, id }: { customer?: Customer; id?: string }) {
     phone: customer?.phone ?? '',
     address: customer?.address ?? '',
     notes: customer?.notes ?? '',
+    credit_limit: customer?.credit_limit ?? '',
   })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [error, setError] = useState('')
@@ -57,12 +58,13 @@ function CustomerForm({ customer, id }: { customer?: Customer; id?: string }) {
       onSubmit={submit}
       aria-busy={busy}
     >
-      {(['name', 'phone', 'address', 'notes'] as const).map((field) => {
+      {(['name', 'phone', 'address', 'notes', 'credit_limit'] as const).map((field) => {
         const labels = {
           name: 'Customer Name',
           phone: 'Phone Number',
           address: 'Address',
           notes: 'Notes',
+          credit_limit: 'Credit Limit',
         }
         const props = {
           id: field,
@@ -79,7 +81,9 @@ function CustomerForm({ customer, id }: { customer?: Customer; id?: string }) {
                 ? 40
                 : field === 'address'
                   ? 500
-                  : 5000,
+                  : field === 'notes'
+                    ? 5000
+                    : 13,
           'aria-invalid': !!errors[field],
           'aria-describedby': errors[field] ? `${field}-error` : undefined,
           disabled: busy,
@@ -95,7 +99,10 @@ function CustomerForm({ customer, id }: { customer?: Customer; id?: string }) {
               <input
                 {...props}
                 type={field === 'phone' ? 'tel' : 'text'}
-                autoComplete={field === 'phone' ? 'tel' : 'name'}
+                inputMode={field === 'credit_limit' ? 'decimal' : undefined}
+                pattern={field === 'credit_limit' ? '[0-9]{1,10}(\\.[0-9]{1,2})?' : undefined}
+                placeholder={field === 'credit_limit' ? 'No limit' : undefined}
+                autoComplete={field === 'phone' ? 'tel' : field === 'name' ? 'name' : undefined}
               />
             )}
             {errors[field] && (

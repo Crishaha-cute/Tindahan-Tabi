@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   BarChart2,
   Bell,
@@ -9,6 +9,7 @@ import {
   Menu,
   NotebookPen,
   ReceiptText,
+  Settings,
   UsersRound,
   X,
 } from 'lucide-react'
@@ -26,6 +27,7 @@ const desktopNavigation = [
   { to: '/utang/new', label: 'Add Utang', icon: NotebookPen },
   { to: '/payments/new', label: 'Payments', icon: HandCoins },
   { to: '/transactions', label: 'Transactions', icon: ReceiptText },
+  { to: '/settings', label: 'Settings', icon: Settings },
 ]
 
 const mobileNavigation = [
@@ -81,9 +83,9 @@ export default function LedgerLayout() {
               <span>Mas maayos na tindahan, mas panatag bukas.</span>
             </div>
             <div className="ledger-header__account">
-              <button className="ledger-notification" type="button" disabled aria-label="Notifications are not available yet" title="Notifications are not available yet">
+              <Link className="ledger-notification" to="/dashboard" aria-label="View payment reminders" title="View payment reminders">
                 <Bell size={21} aria-hidden="true" />
-              </button>
+              </Link>
               <span className="ledger-user-avatar" aria-label={`Signed in as ${user.name}`}>
                 {user.avatar ? <img src={user.avatar} alt="" /> : initials(user.name)}
               </span>
@@ -102,6 +104,15 @@ export default function LedgerLayout() {
               <span>{label}</span>
             </NavLink>
           ))}
+          <Link className="ledger-sidebar__account" to="/settings" aria-label="Open account and store settings">
+            <span className="ledger-user-avatar" aria-hidden="true">
+              {user.avatar ? <img src={user.avatar} alt="" /> : initials(user.name)}
+            </span>
+            <span>
+              <strong>{user.store_name || user.name}</strong>
+              <small>{user.name}</small>
+            </span>
+          </Link>
           <button className="ledger-sidebar__logout" type="button" onClick={signOut} disabled={leaving}>
             <LogOut size={20} aria-hidden="true" />
             <span>{leaving ? 'Logging out…' : 'Log out'}</span>
@@ -117,6 +128,7 @@ export default function LedgerLayout() {
             <NavLink to="/utang/new" onClick={() => setMoreOpen(false)}><NotebookPen size={19} aria-hidden="true" /> Add Utang</NavLink>
             <NavLink to="/payments/new" onClick={() => setMoreOpen(false)}><HandCoins size={19} aria-hidden="true" /> Record Payment</NavLink>
             <NavLink to="/reports" onClick={() => setMoreOpen(false)}><BarChart2 size={19} aria-hidden="true" /> Reports</NavLink>
+            <NavLink to="/settings" onClick={() => setMoreOpen(false)}><Settings size={19} aria-hidden="true" /> Settings</NavLink>
             <button type="button" onClick={signOut} disabled={leaving}><LogOut size={19} aria-hidden="true" /> {leaving ? 'Logging out…' : 'Log out'}</button>
           </div>
         )}

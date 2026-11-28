@@ -1,4 +1,5 @@
 import { Link, useParams } from 'react-router-dom'
+import { Printer } from 'lucide-react'
 import { ErrorState, Skeleton } from '../components/ledger-ui'
 import { useLedgerQuery } from '../hooks/use-ledger-query'
 import type { Result, Transaction } from '../types/ledger'
@@ -22,6 +23,9 @@ export default function TransactionDetails() {
           <h1>{entry.type === 'PAYMENT' ? 'Payment' : 'Utang'} details</h1>
           <p>{entry.reference}</p>
         </div>
+        <button className="ledger-button ledger-button--secondary" type="button" onClick={() => window.print()}>
+          <Printer size={17} aria-hidden="true" /> Print record
+        </button>
       </header>
       <article className="ledger-card ledger-form">
         <p className="ledger-big-amount">

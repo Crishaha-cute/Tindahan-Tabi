@@ -65,11 +65,32 @@ class Ledger
             if ($type === TransactionType::Payment && $amount > $balance) {
                 throw ValidationException::withMessages(['amount' => "Payment cannot be greater than the customer's outstanding balance."]);
             }
+            $creditLimitOverride = (bool) ($input['credit_limit_override'] ?? false);
+            $creditLimitReason = trim((string) ($input['credit_limit_override_reason'] ?? ''));
+            if ($type === TransactionType::Utang && $customer->credit_limit !== null) {
+                $limit = Money::cents((string) $customer->credit_limit);
+                $projectedBalance = $balance + $amount;
+                if ($projectedBalance > $limit) {
+                    if (! $creditLimitOverride || $creditLimitReason === '') {
+                        throw ValidationException::withMessages([
+                            'credit_limit_override' => 'This utang exceeds the customer credit limit. Record an authorized exception and provide a reason.',
+                        ]);
+                    }
+                } else {
+                    $creditLimitOverride = false;
+                    $creditLimitReason = '';
+                }
+            } elseif ($type === TransactionType::Utang) {
+                $creditLimitOverride = false;
+                $creditLimitReason = '';
+            }
 
             $entry = new Transaction([
                 'type' => $type, 'amount' => Money::decimal($amount),
                 'due_date' => $input['due_date'] ?? null, 'notes' => $input['notes'] ?? null,
                 'request_id' => $input['request_id'], 'request_hash' => $hash,
+                'credit_limit_override' => $creditLimitOverride,
+                'credit_limit_override_reason' => $creditLimitOverride ? $creditLimitReason : null,
             ]);
             $entry->user()->associate($user);
             $entry->customer()->associate($customer);

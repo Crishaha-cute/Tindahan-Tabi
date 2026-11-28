@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { HandCoins, Plus } from 'lucide-react'
 import {
   ErrorState,
   Pagination,
@@ -22,21 +24,31 @@ export default function Transactions() {
           <h1>Transactions</h1>
           <p>A clear record of every utang and payment.</p>
         </div>
+        <div className="ledger-page-heading__actions">
+          <Link className="ledger-button ledger-button--secondary" to="/payments/new">
+            <HandCoins size={17} aria-hidden="true" /> Record payment
+          </Link>
+          <Link className="ledger-button" to="/utang/new">
+            <Plus size={17} aria-hidden="true" /> Add utang
+          </Link>
+        </div>
       </header>
-      <label className="ledger-filter">
-        Transaction type
-        <select
-          value={type}
-          onChange={(event) => {
-            setType(event.target.value)
-            setPage(1)
-          }}
-        >
-          <option value="">All transactions</option>
-          <option value="UTANG">Utang</option>
-          <option value="PAYMENT">Payments</option>
-        </select>
-      </label>
+      <div className="ledger-toolbar">
+        <label className="ledger-filter">
+          Show
+          <select
+            value={type}
+            onChange={(event) => {
+              setType(event.target.value)
+              setPage(1)
+            }}
+          >
+            <option value="">All transactions</option>
+            <option value="UTANG">Utang</option>
+            <option value="PAYMENT">Payments</option>
+          </select>
+        </label>
+      </div>
       <section className="ledger-section">
         {query.loading ? (
           <Skeleton />

@@ -74,16 +74,25 @@ export function Pagination({
   )
 }
 export function CustomerStatus({ customer }: { customer: Customer }) {
+  const overdue = Number(customer.overdue_amount) > 0
+  const owes = Number(customer.outstanding_balance) > 0
   const label = customer.archived_at
     ? 'Archived'
-    : Number(customer.overdue_amount) > 0
+    : overdue
       ? 'Overdue'
-      : Number(customer.outstanding_balance) > 0
-        ? 'Active'
-        : 'No outstanding balance'
+      : owes
+        ? 'Balance due'
+        : 'Settled'
+  const statusClass = customer.archived_at
+    ? 'ledger-badge--neutral'
+    : overdue
+      ? 'ledger-badge--overdue'
+      : owes
+        ? 'ledger-badge--due'
+        : 'ledger-badge--settled'
   return (
     <span
-      className={`ledger-badge${Number(customer.overdue_amount) > 0 ? ' ledger-badge--due' : ''}`}
+      className={`ledger-badge ${statusClass}`}
     >
       {label}
     </span>

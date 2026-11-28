@@ -51,6 +51,8 @@ class TransactionController extends Controller
             'items.*.name' => ['required', 'string', 'max:255'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:100000'],
             'items.*.unit_price' => ['required', ...$money],
+            'credit_limit_override' => ['nullable', 'boolean', 'prohibited_if:type,PAYMENT'],
+            'credit_limit_override_reason' => ['nullable', 'string', 'max:500', 'required_if:credit_limit_override,true', 'prohibited_if:type,PAYMENT'],
         ]);
 
         return (new TransactionResource($ledger->record($request->user(), $data)))->response()->setStatusCode(201);

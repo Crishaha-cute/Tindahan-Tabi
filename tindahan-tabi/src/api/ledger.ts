@@ -41,6 +41,17 @@ export const archiveCustomer = (id: number) =>
 export const recordTransaction = (data: TransactionInput) =>
   write<Result<Transaction>>('post', '/api/transactions', data)
 export const logout = () => write('post', '/api/logout')
+export const updateAccountProfile = (data: {
+  name: string
+  store_name: string
+  store_phone: string
+  store_address: string
+}) => write<{ message: string; user: unknown }>('patch', '/api/account/profile', data)
+export const changeAccountPassword = (data: {
+  current_password: string
+  password: string
+  password_confirmation: string
+}) => write<{ message: string }>('patch', '/api/account/password', data)
 
 export const saveProduct = (data: ProductInput, id?: string) =>
   write<Result<Product>>(
