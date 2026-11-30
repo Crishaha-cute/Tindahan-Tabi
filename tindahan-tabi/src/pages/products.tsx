@@ -79,6 +79,8 @@ function Products() {
   if (search.trim()) params.set('search', search.trim())
   params.set('status', status)
   if (category) params.set('category', category)
+  params.set('sort', sortField)
+  params.set('direction', sortDirection)
   params.set('page', String(page))
 
   const query = useLedgerQuery<Page<Product>>(`/api/products?${params}`)

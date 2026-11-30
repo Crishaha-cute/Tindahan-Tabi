@@ -102,6 +102,6 @@ class DashboardController extends Controller
             'top_customers' => $topCustomers,
             'reminders' => $reminders,
             'low_stock_products' => ProductResource::collection($lowStockProducts),
-        ]]);
+        ]])->header('Cache-Control', 'no-store');
     }
 }

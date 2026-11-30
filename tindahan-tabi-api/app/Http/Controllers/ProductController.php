@@ -7,6 +7,7 @@ use App\Models\Product;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class ProductController extends Controller
@@ -17,6 +18,8 @@ class ProductController extends Controller
             'search' => ['nullable', 'string', 'max:255'],
             'status' => ['nullable', Rule::in(['active', 'inactive', 'low_stock', 'all'])],
             'category' => ['nullable', Rule::in(['Food', 'Beverages', 'Hygiene', 'Household & Cleaning'])],
+            'sort' => ['nullable', Rule::in(['name', 'price', 'stock', 'created_at'])],
+            'direction' => ['nullable', Rule::in(['asc', 'desc'])],
             'page' => ['nullable', 'integer', 'min:1'],
         ]);
 
@@ -42,14 +45,21 @@ class ProductController extends Controller
                 ->orWhere('sku', 'like', $term));
         }
 
-        return ProductResource::collection($query->orderBy('name')->orderBy('id')->paginate(20));
+        $sort = $data['sort'] ?? 'created_at';
+        $direction = $data['direction'] ?? ($sort === 'created_at' ? 'desc' : 'asc');
+
+        return ProductResource::collection(
+            $query->orderBy($sort, $direction)->orderBy('id', $direction)->paginate(20),
+        );
     }
 
     public function store(Request $request): JsonResponse
     {
-        $product = $request->user()->products()->create($this->validated($request));
+        $data = $this->validated($request);
+        $data['is_active'] = array_key_exists('is_active', $data) ? (bool) $data['is_active'] : true;
+        $product = $request->user()->products()->create($data);
 
-        return (new ProductResource($product))->response()->setStatusCode(201);
+        return (new ProductResource($product->fresh()))->response()->setStatusCode(201);
     }
 
     public function show(Request $request, string $product): ProductResource
@@ -67,8 +77,13 @@ class ProductController extends Controller
 
     public function destroy(Request $request, string $product): JsonResponse
     {
-        $record = $request->user()->products()->findOrFail($product);
-        $record->delete();
+        DB::transaction(function () use ($request, $product): void {
+            $record = $request->user()->products()->whereKey($product)->lockForUpdate()->firstOrFail();
+            DB::table('transaction_items')
+                ->where('product_id', $record->id)
+                ->update(['product_id' => null]);
+            $record->delete();
+        });
 
         return response()->json(['message' => 'Product deleted successfully']);
     }

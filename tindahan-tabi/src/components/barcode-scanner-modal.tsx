@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { BrowserMultiFormatReader, type IScannerControls } from '@zxing/browser'
-import { DecodeHintType } from '@zxing/library'
+import { BarcodeFormat, DecodeHintType } from '@zxing/library'
 import { Barcode, Camera, Flashlight, RefreshCw, X } from 'lucide-react'
 import './barcode-scanner-modal.css'
 
@@ -23,6 +23,36 @@ type BarcodeScannerModalProps = {
   onDetected: (code: string) => void
 }
 
+const REQUIRED_CONSENSUS_READS = 3
+const CONSENSUS_WINDOW_MS = 1500
+
+function hasValidGs1CheckDigit(digits: string): boolean {
+  const numbers = digits.split('').map(Number)
+  const checkDigit = numbers[numbers.length - 1]
+  let sum = 0
+  for (let i = numbers.length - 2, pos = 0; i >= 0; i--, pos++) {
+    sum += numbers[i] * (pos % 2 === 0 ? 3 : 1)
+  }
+  const expected = (10 - (sum % 10)) % 10
+  return checkDigit === expected
+}
+
+function isValidScannedBarcode(text: string, format: BarcodeFormat): boolean {
+  if (format === BarcodeFormat.EAN_13) {
+    return /^\d{13}$/.test(text) && hasValidGs1CheckDigit(text)
+  }
+  if (format === BarcodeFormat.EAN_8) {
+    return /^\d{8}$/.test(text) && hasValidGs1CheckDigit(text)
+  }
+  if (format === BarcodeFormat.UPC_A) {
+    return /^\d{12}$/.test(text) && hasValidGs1CheckDigit(text)
+  }
+  if (format === BarcodeFormat.UPC_E) {
+    return /^\d{8}$/.test(text)
+  }
+  return text.length >= 3
+}
+
 export default function BarcodeScannerModal({
   open,
   title = 'Scan Barcode',
@@ -33,6 +63,7 @@ export default function BarcodeScannerModal({
   const controlsRef = useRef<IScannerControls | null>(null)
   const trackRef = useRef<MediaStreamTrack | null>(null)
   const detectedRef = useRef(false)
+  const recentReadRef = useRef<{ code: string; format: BarcodeFormat; count: number; lastSeen: number } | null>(null)
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([])
   const [selectedDeviceIndex, setSelectedDeviceIndex] = useState(0)
   const [status, setStatus] = useState<'starting' | 'scanning' | 'error'>('starting')
@@ -64,6 +95,7 @@ export default function BarcodeScannerModal({
 
     let cancelled = false
     detectedRef.current = false
+    recentReadRef.current = null
     setStatus('starting')
     setErrorMessage('')
     setTorchSupported(false)
@@ -81,8 +113,17 @@ export default function BarcodeScannerModal({
 
       const hints = new Map()
       hints.set(DecodeHintType.TRY_HARDER, true)
+      hints.set(DecodeHintType.POSSIBLE_FORMATS, [
+        BarcodeFormat.EAN_13,
+        BarcodeFormat.EAN_8,
+        BarcodeFormat.UPC_A,
+        BarcodeFormat.UPC_E,
+        BarcodeFormat.CODE_128,
+        BarcodeFormat.CODE_39,
+        BarcodeFormat.QR_CODE,
+      ])
       const reader = new BrowserMultiFormatReader(hints, {
-        delayBetweenScanAttempts: 120,
+        delayBetweenScanAttempts: 100,
       })
 
       try {
@@ -120,7 +161,26 @@ export default function BarcodeScannerModal({
           (result) => {
             if (cancelled || detectedRef.current || !result) return
             const text = result.getText().trim()
-            if (!text) return
+            const format = result.getBarcodeFormat()
+            if (!text || !isValidScannedBarcode(text, format)) return
+
+            const now = Date.now()
+            const prev = recentReadRef.current
+            if (
+              prev &&
+              prev.code === text &&
+              prev.format === format &&
+              now - prev.lastSeen <= CONSENSUS_WINDOW_MS
+            ) {
+              prev.count += 1
+              prev.lastSeen = now
+            } else {
+              recentReadRef.current = { code: text, format, count: 1, lastSeen: now }
+            }
+
+            if ((recentReadRef.current?.count ?? 0) < REQUIRED_CONSENSUS_READS) {
+              return
+            }
 
             detectedRef.current = true
             controlsRef.current?.stop()

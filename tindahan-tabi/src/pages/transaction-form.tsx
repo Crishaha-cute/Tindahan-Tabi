@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Barcode, Filter, Package, Trash2, User, X } from 'lucide-react'
+import { Barcode, Filter, Package, Plus, Trash2, User, X } from 'lucide-react'
 import api from '../api/axios'
 import { apiProblem, recordTransaction } from '../api/ledger'
 import BarcodeScannerModal from '../components/barcode-scanner-modal'
@@ -47,7 +47,15 @@ function CustomerPicker({
   )
   return (
     <section className="ledger-card">
-      <h2>Select customer</h2>
+      <div className="ledger-pick-header">
+        <h2>Select customer</h2>
+        {!payment && (
+          <Link className="ledger-button" to="/customers/new">
+            <Plus size={16} aria-hidden="true" />
+            Add Customer
+          </Link>
+        )}
+      </div>
       <div className="ledger-field">
         <label htmlFor="customer-picker-search">Search name or phone</label>
         <div className="ledger-pick-search-row">

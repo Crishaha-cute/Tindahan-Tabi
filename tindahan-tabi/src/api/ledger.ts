@@ -18,7 +18,11 @@ export async function getLedgerData<T>(
   path: string,
   signal: AbortSignal,
 ): Promise<T> {
-  return (await api.get<T>(path, { signal, timeout: 15000 })).data
+  return (await api.get<T>(path, {
+    signal,
+    timeout: 15000,
+    headers: { 'Cache-Control': 'no-cache', Pragma: 'no-cache' },
+  })).data
 }
 
 async function write<T>(
