@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import api from '../api/axios'
 import AuthLayout from '../components/auth-layout'
 import AuthToast from '../components/auth-toast'
+import GoogleAuthButton from '../components/google-auth-button'
 import PasswordField from '../components/password-field'
 
 type RegisterField = 'name' | 'email' | 'password' | 'password_confirmation'
@@ -32,6 +33,7 @@ function Register() {
   const [fieldErrors, setFieldErrors] = useState<RegisterErrors>({})
   const [toast, setToast] = useState<ToastMessage | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isGoogleRedirecting, setIsGoogleRedirecting] = useState(false)
   const [registrationSucceeded, setRegistrationSucceeded] = useState(false)
 
   useEffect(() => {
@@ -97,10 +99,15 @@ function Register() {
     }
   }
 
+  const handleGoogleRegister = () => {
+    setToast(null)
+    setIsGoogleRedirecting(true)
+  }
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
 
-    if (isSubmitting || registrationSucceeded) return
+    if (isSubmitting || registrationSucceeded || isGoogleRedirecting) return
 
     setToast(null)
 
@@ -274,7 +281,7 @@ function Register() {
           <button
             className="login__submit"
             type="submit"
-            disabled={isSubmitting || registrationSucceeded}
+            disabled={isSubmitting || registrationSucceeded || isGoogleRedirecting}
           >
             {registrationSucceeded
               ? 'Account Created'
@@ -282,6 +289,12 @@ function Register() {
                 ? 'Creating Account...'
                 : 'Create Account'}
           </button>
+
+          <GoogleAuthButton
+            disabled={isSubmitting || registrationSucceeded}
+            isRedirecting={isGoogleRedirecting}
+            onClick={handleGoogleRegister}
+          />
         </form>
 
         <p className="login__register">
