@@ -10,7 +10,7 @@ Tindahan Tabi is a mobile-first web application/PWA for managing sari-sari store
 
 **Frontend (React + Vite):**
 ```bash
-cd tindahan-tabi
+cd frontend
 npm install
 npm run dev          # Start dev server on http://localhost:5173
 npm run build        # Production build
@@ -19,7 +19,7 @@ npm run lint         # Run ESLint
 
 **Backend (Laravel):**
 ```bash
-cd tindahan-tabi-api
+cd backend
 composer install
 php artisan key:generate
 php artisan migrate
@@ -30,7 +30,7 @@ php artisan route:list  # List all routes
 
 **Backend Setup:**
 ```bash
-cd tindahan-tabi-api
+cd backend
 composer install
 php artisan key:generate
 php artisan migrate
@@ -256,12 +256,12 @@ Enforce ownership on Laravel backend. Never rely only on frontend filtering for 
 
 ## Environment Variables
 
-**Frontend (tindahan-tabi/.env):**
+**Frontend (frontend/.env):**
 ```
 VITE_API_URL=http://localhost:8000
 ```
 
-**Backend (tindahan-tabi-api/.env):**
+**Backend (backend/.env):**
 ```
 APP_NAME="Tindahan Tabi"
 APP_URL=http://localhost

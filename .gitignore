@@ -25,12 +25,12 @@ storage/logs/*
 bootstrap/cache/*
 
 # Laravel runtime files
-/tindahan-tabi-api/public/build/
-/tindahan-tabi-api/public/hot/
-/tindahan-tabi-api/public/storage/
-/tindahan-tabi-api/storage/*.key
-/tindahan-tabi-api/database/*.sqlite
-/tindahan-tabi-api/database/*.sqlite-*
+/backend/public/build/
+/backend/public/hot/
+/backend/public/storage/
+/backend/storage/*.key
+/backend/database/*.sqlite
+/backend/database/*.sqlite-*
 
 # Package manager and debug files
 *.log

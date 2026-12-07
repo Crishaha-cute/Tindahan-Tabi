@@ -39,10 +39,10 @@ Project folders:
 
 ```text
 Desktop/
-├── tindahan-tabi/
+├── frontend/
 │   └── React frontend
 │
-└── tindahan-tabi-api/
+└── backend/
     └── Laravel backend
 ```
 
@@ -855,7 +855,7 @@ VITE_API_URL=http://localhost:8000
 Backend Laravel configuration belongs in:
 
 ```text
-tindahan-tabi-api/.env
+backend/.env
 ```
 
 Never place Laravel secrets in the frontend.
