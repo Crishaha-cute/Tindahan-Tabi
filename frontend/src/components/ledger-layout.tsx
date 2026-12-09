@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   BarChart2,
-  Bell,
   HandCoins,
   House,
   LogOut,
@@ -19,6 +18,7 @@ import AuthToast from './auth-toast'
 import { useAuthUser } from './auth-user-context'
 import Logo from './logo'
 import { LedgerContext, type Notice } from './ledger-context'
+import NotificationBell from './notification-bell'
 import TindahanChatbot from './tindahan-chatbot'
 import './ledger.css'
 
@@ -84,9 +84,7 @@ export default function LedgerLayout() {
               <span>Mas maayos na tindahan, mas panatag bukas.</span>
             </div>
             <div className="ledger-header__account">
-              <Link className="ledger-notification" to="/dashboard" aria-label="View payment reminders" title="View payment reminders">
-                <Bell size={21} aria-hidden="true" />
-              </Link>
+              <NotificationBell variant="header" />
               <span className="ledger-user-avatar" aria-label={`Signed in as ${user.name}`}>
                 {user.avatar ? <img src={user.avatar} alt="" /> : initials(user.name)}
               </span>
@@ -105,6 +103,7 @@ export default function LedgerLayout() {
               <span>{label}</span>
             </NavLink>
           ))}
+          <NotificationBell variant="sidebar" />
           <Link className="ledger-sidebar__account" to="/settings" aria-label="Open account and store settings">
             <span className="ledger-user-avatar" aria-hidden="true">
               {user.avatar ? <img src={user.avatar} alt="" /> : initials(user.name)}
