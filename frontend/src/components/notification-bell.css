@@ -89,8 +89,8 @@
 
 .tt-notif__panel {
   position: fixed;
-  top: auto;
-  bottom: 1.25rem;
+  top: 1.25rem;
+  bottom: auto;
   left: 50%;
   transform: translateX(-50%);
   z-index: 60;
